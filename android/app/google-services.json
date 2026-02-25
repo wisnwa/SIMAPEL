@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "632526049904",
+    "firebase_url": "https://simapel-a52c5-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "simapel-a52c5",
+    "storage_bucket": "simapel-a52c5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:632526049904:android:00089788095ffc95a8dab5",
+        "android_client_info": {
+          "package_name": "com.example.simapel"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBJbllfVc9zAGk0Mn7X54szjBD9EK52fkE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
