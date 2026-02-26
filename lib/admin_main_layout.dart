@@ -100,7 +100,6 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
                         ],
                       ),
                       const Spacer(),
-                      // Search Bar
 
                       const SizedBox(width: 30),
                       // Notifikasi dengan Badge Merah
