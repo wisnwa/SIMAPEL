@@ -6,6 +6,7 @@ import 'login_screen.dart';
 import 'submission.dart';
 import 'tracking_pengajuan_screens.dart';
 import 'landing_page.dart';
+import 'hasil_tracking_screens.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

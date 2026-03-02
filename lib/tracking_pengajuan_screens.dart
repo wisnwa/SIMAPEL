@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:simapel/hasil_tracking_screens.dart';
 
 class TrackingPengajuanScreen extends StatefulWidget {
   const TrackingPengajuanScreen({super.key});
@@ -14,6 +14,13 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
   final TextEditingController _telpController = TextEditingController();
 
   @override
+  void dispose() {
+    _namaController.dispose();
+    _telpController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
@@ -25,7 +32,7 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Logo SIMAPEL utuh (tidak terpotong, tanpa lingkaran)
+                // Logo SIMAPEL
                 Padding(
                   padding: const EdgeInsets.only(bottom: 32),
                   child: Container(
@@ -41,17 +48,21 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
                       child: Image.asset(
                         'assets/gambar/logosimapel.jpeg',
                         fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.directions_boat_rounded,
+                          color: Color(0xFF003F88),
+                          size: 44,
+                        ),
                       ),
                     ),
                   ),
                 ),
 
-                // Kartu tracking
+                // Kartu form
                 Container(
                   width: double.infinity,
                   constraints: const BoxConstraints(maxWidth: 500),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
@@ -66,27 +77,23 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Center(
+                      const Center(
                         child: Text(
                           'Tracking Pengajuan Magang',
-                          style: GoogleFonts.inter(
+                          style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1E2B3C),
+                            color: Color(0xFF1E2B3C),
                           ),
                         ),
                       ),
                       const SizedBox(height: 28),
 
-                      // Label Nama
-                      Text(
-                        'Nama',
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: const Color(0xFF4A5568),
-                        ),
-                      ),
+                      const Text('Nama',
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: Color(0xFF4A5568))),
                       const SizedBox(height: 6),
                       _buildTextField(
                         controller: _namaController,
@@ -95,15 +102,11 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
                       ),
                       const SizedBox(height: 20),
 
-                      // Label No. Telepon
-                      Text(
-                        'No. Telepon / WA',
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: const Color(0xFF4A5568),
-                        ),
-                      ),
+                      const Text('No. Telepon / WA',
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: Color(0xFF4A5568))),
                       const SizedBox(height: 6),
                       _buildTextField(
                         controller: _telpController,
@@ -113,7 +116,6 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
                       ),
                       const SizedBox(height: 32),
 
-                      // Tombol Cari
                       Center(
                         child: SizedBox(
                           width: 160,
@@ -127,12 +129,10 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              textStyle: GoogleFonts.inter(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
                             ),
-                            child: const Text('Cari'),
+                            child: const Text('Cari',
+                                style: TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.w600)),
                           ),
                         ),
                       ),
@@ -152,19 +152,14 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
       backgroundColor: Colors.white,
       elevation: 0,
       centerTitle: true,
-      title: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            'TRACKING PENGAJUAN MAGANG',
-            style: GoogleFonts.inter(
-              color: const Color(0xFF1E2B3C),
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ],
+      title: const Text(
+        'TRACKING PENGAJUAN MAGANG',
+        style: TextStyle(
+          color: Color(0xFF1E2B3C),
+          fontWeight: FontWeight.w600,
+          fontSize: 14,
+          letterSpacing: 0.5,
+        ),
       ),
     );
   }
@@ -181,47 +176,53 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
       decoration: InputDecoration(
         prefixIcon: Icon(prefixIcon, size: 20, color: const Color(0xFF94A3B8)),
         hintText: hint,
-        hintStyle:
-            GoogleFonts.inter(color: const Color(0xFF94A3B8), fontSize: 14),
+        hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
         filled: true,
         fillColor: const Color(0xFFF8FAFC),
-        contentPadding:
-            const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: const Color(0xFFE2E8F0), width: 1),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFF0077B6), width: 1.5),
         ),
       ),
-      style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF1E2B3C)),
+      style: const TextStyle(fontSize: 14, color: Color(0xFF1E2B3C)),
     );
   }
 
   void _handleSearch() {
-    if (_namaController.text.isEmpty || _telpController.text.isEmpty) {
+    if (_namaController.text.trim().isEmpty ||
+        _telpController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Harap isi nama dan nomor telepon!'),
+          content: const Text('Harap isi nama dan nomor telepon!'),
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           backgroundColor: Colors.redAccent,
         ),
       );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Mencari data untuk ${_namaController.text}...'),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-      );
+      return;
     }
+
+    // Ganti dengan data dari API Anda
+    final hasil = HasilTracking(
+      nama: _namaController.text.trim(),
+      noTelp: _telpController.text.trim(),
+      tanggalPengajuan: '09-02-2026',
+      divisi: 'IT',
+      status: 'Proses', // 'Proses' | 'Diterima' | 'Ditolak'
+    );
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => HasilTrackingScreen(data: hasil)),
+    );
   }
 }

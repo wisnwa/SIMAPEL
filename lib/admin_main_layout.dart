@@ -61,12 +61,17 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
                       _buildSidebarDropdown(
                           Icons.people,
                           'Manajemen',
-                          ['User', 'Divisi', 'Laporan Absen'],
+                          ['User', 'Divisi', 'Pendaftaran Magang'],
                           isSidebarExpanded),
                       _buildSidebarDropdown(
                           Icons.monitor,
                           'Monitoring',
-                          ['Pengajuan Magang', 'History Pengajuan', 'Absensi'],
+                          ['Presensi', 'Logbook'],
+                          isSidebarExpanded),
+                      _buildSidebarDropdown(
+                          Icons.settings,
+                          'Pengaturan',
+                          ['WA Gateway API', 'Face ID & Geo'],
                           isSidebarExpanded),
                     ],
                   ),
