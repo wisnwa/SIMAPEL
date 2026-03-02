@@ -10,8 +10,17 @@ class CreateDivisiScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(30),
       children: [
-        const Text("Create Divisi",
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+        Row(
+          children: [
+            IconButton(
+              icon: const Icon(Icons.arrow_back, size: 28),
+              onPressed: () => onNavigate('Manajemen Divisi'),
+            ),
+            const SizedBox(width: 10),
+            const Text("Create Divisi",
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+          ],
+        ),
         const SizedBox(height: 30),
         Container(
           padding: const EdgeInsets.all(40),

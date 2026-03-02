@@ -28,9 +28,6 @@ class ManageDivisiScreen extends StatelessWidget {
                   label: Text('Nama Divisi',
                       style: TextStyle(fontWeight: FontWeight.bold))),
               DataColumn(
-                  label: Text('Jumlah Pemagang',
-                      style: TextStyle(fontWeight: FontWeight.bold))),
-              DataColumn(
                   label: Text('PIC Divisi',
                       style: TextStyle(fontWeight: FontWeight.bold))),
               DataColumn(
@@ -41,9 +38,9 @@ class ManageDivisiScreen extends StatelessWidget {
                       style: TextStyle(fontWeight: FontWeight.bold))),
             ],
             rows: [
-              _buildDataRow('IT / Teknologi Informasi', '15', 'Budi Santoso',
+              _buildDataRow('IT / Teknologi Informasi', 'Budi Santoso',
                   '08123456789'),
-              _buildDataRow('Keuangan', '8', 'Siti Aminah', '08987654321'),
+              _buildDataRow('Keuangan', 'Siti Aminah', '08987654321'),
             ],
           ),
         ),
@@ -67,10 +64,9 @@ class ManageDivisiScreen extends StatelessWidget {
   }
 
   DataRow _buildDataRow(
-      String divisi, String jumlah, String pic, String phone) {
+      String divisi, String pic, String phone) {
     return DataRow(cells: [
       DataCell(Text(divisi)),
-      DataCell(Text(jumlah)),
       DataCell(Text(pic)),
       DataCell(Text(phone)),
       DataCell(Row(

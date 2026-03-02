@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'create_divisi_screen.dart';
 import 'dahsboard_screen.dart';
 import 'manage_divisi_screen.dart';
+import 'manage_user_screen.dart';
+import 'create_user_screen.dart';
+import 'detail_user_screen.dart';
+import 'manage_pendaftaran_screen.dart';
+import 'detail_pendaftaran_screen.dart';
 
 class AdminMainLayout extends StatefulWidget {
   const AdminMainLayout({Key? key}) : super(key: key);
@@ -201,6 +206,20 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
         return ManageDivisiScreen(onNavigate: navigateTo);
       case 'Create Divisi':
         return CreateDivisiScreen(onNavigate: navigateTo);
+
+      case 'User': 
+      case 'Manajemen User':
+        return ManageUserScreen(onNavigate: navigateTo);
+      case 'Create User':
+        return CreateUserScreen(onNavigate: navigateTo);
+      case 'Detail User':
+        return DetailUserScreen(onNavigate: navigateTo);
+
+      case 'Pendaftaran Magang': // Sesuai dengan nama sub-menu di sidebar Monitoring
+        return ManagePendaftaranScreen(onNavigate: navigateTo);
+      case 'Detail Pendaftaran':
+        return DetailPendaftaranScreen(onNavigate: navigateTo);
+
       default:
         return const Center(child: Text("Halaman dalam pengembangan"));
     }
@@ -253,6 +272,8 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
                   style: const TextStyle(color: Colors.white, fontSize: 14)),
               onTap: () {
                 if (child == 'Divisi') navigateTo('Manajemen Divisi');
+                if (child == 'User') navigateTo('Manajemen User');
+                if (child == 'Pendaftaran Magang') navigateTo('Pendaftaran Magang');
               },
             ),
           );
@@ -261,3 +282,4 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
     );
   }
 }
+
