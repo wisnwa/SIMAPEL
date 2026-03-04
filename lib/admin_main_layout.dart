@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'create_divisi_screen.dart';
 import 'dahsboard_screen.dart';
 import 'manage_divisi_screen.dart';
+import 'wa_gateway_screen.dart';
+import 'face_geo_screen.dart';
 
 class AdminMainLayout extends StatefulWidget {
   const AdminMainLayout({Key? key}) : super(key: key);
@@ -201,6 +203,10 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
         return ManageDivisiScreen(onNavigate: navigateTo);
       case 'Create Divisi':
         return CreateDivisiScreen(onNavigate: navigateTo);
+      case 'WA Gateway API':
+        return WaGatewayScreen();
+      case 'Face ID & Geo':
+        return FaceGeoScreen();
       default:
         return const Center(child: Text("Halaman dalam pengembangan"));
     }
@@ -253,6 +259,8 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
                   style: const TextStyle(color: Colors.white, fontSize: 14)),
               onTap: () {
                 if (child == 'Divisi') navigateTo('Manajemen Divisi');
+                if (child == 'WA Gateway API') navigateTo('WA Gateway API');
+                if (child == 'Face ID & Geo') navigateTo('Face ID & Geo');
               },
             ),
           );
