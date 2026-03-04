@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-class DetailPendaftaranScreen extends StatelessWidget {
+class DetailPermohonanScreen extends StatelessWidget {
   final Function(String) onNavigate;
-  const DetailPendaftaranScreen({Key? key, required this.onNavigate}) : super(key: key);
+  const DetailPermohonanScreen({Key? key, required this.onNavigate}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -13,7 +13,7 @@ class DetailPendaftaranScreen extends StatelessWidget {
           children: [
             IconButton(
               icon: const Icon(Icons.arrow_back, size: 28),
-              onPressed: () => onNavigate('Pendaftaran Magang'), // Kembali ke tabel pendaftaran
+              onPressed: () => onNavigate('Permohonan Magang'), // Kembali ke tabel Permohonan
             ),
             const SizedBox(width: 10),
             const Text("Detail Pendaftar Magang", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
@@ -73,7 +73,7 @@ class DetailPendaftaranScreen extends StatelessWidget {
                   ElevatedButton(
                     onPressed: () {
                       // Logika jika ditolak, lalu kembali ke halaman list
-                      onNavigate('Pendaftaran Magang'); 
+                      onNavigate('Permohonan Magang'); 
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.red,
@@ -86,7 +86,7 @@ class DetailPendaftaranScreen extends StatelessWidget {
                   ElevatedButton(
                     onPressed: () {
                       // Logika jika disetujui, lalu kembali ke halaman list
-                      onNavigate('Pendaftaran Magang'); 
+                      onNavigate('Permohonan Magang'); 
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF0066B3),

@@ -5,8 +5,8 @@ import 'manage_divisi_screen.dart';
 import 'manage_user_screen.dart';
 import 'create_user_screen.dart';
 import 'detail_user_screen.dart';
-import 'manage_pendaftaran_screen.dart';
-import 'detail_pendaftaran_screen.dart';
+import 'manage_permohonan_screen.dart';
+import 'detail_permohonan_screen.dart';
 
 class AdminMainLayout extends StatefulWidget {
   const AdminMainLayout({Key? key}) : super(key: key);
@@ -66,7 +66,7 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
                       _buildSidebarDropdown(
                           Icons.people,
                           'Manajemen',
-                          ['User', 'Divisi', 'Pendaftaran Magang'],
+                          ['User', 'Divisi', 'Permohonan Magang'],
                           isSidebarExpanded),
                       _buildSidebarDropdown(
                           Icons.monitor,
@@ -215,10 +215,10 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
       case 'Detail User':
         return DetailUserScreen(onNavigate: navigateTo);
 
-      case 'Pendaftaran Magang': // Sesuai dengan nama sub-menu di sidebar Monitoring
-        return ManagePendaftaranScreen(onNavigate: navigateTo);
-      case 'Detail Pendaftaran':
-        return DetailPendaftaranScreen(onNavigate: navigateTo);
+      case 'Permohonan Magang': // Sesuai dengan nama sub-menu di sidebar Monitoring
+        return ManagePermohonanScreen(onNavigate: navigateTo);
+      case 'Detail Permohonan':
+        return DetailPermohonanScreen(onNavigate: navigateTo);
 
       default:
         return const Center(child: Text("Halaman dalam pengembangan"));
@@ -273,7 +273,7 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
               onTap: () {
                 if (child == 'Divisi') navigateTo('Manajemen Divisi');
                 if (child == 'User') navigateTo('Manajemen User');
-                if (child == 'Pendaftaran Magang') navigateTo('Pendaftaran Magang');
+                if (child == 'Permohonan Magang') navigateTo('Permohonan Magang');
               },
             ),
           );

@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 
-class ManagePendaftaranScreen extends StatelessWidget {
+class ManagePermohonanScreen extends StatelessWidget {
   final Function(String) onNavigate;
-  const ManagePendaftaranScreen({Key? key, required this.onNavigate}) : super(key: key);
+  const ManagePermohonanScreen({Key? key, required this.onNavigate}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(30),
       children: [
-        const Text("Manajemen Pendaftaran Magang", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+        const Text("Manajemen Permohonan Magang", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
         const SizedBox(height: 20),
         
         // BAGIAN FILTER
@@ -63,21 +63,22 @@ class ManagePendaftaranScreen extends StatelessWidget {
         ),
         const SizedBox(height: 20),
 
-        // TABEL PENDAFTARAN
+        // TABEL Permohonan
         Container(
           width: double.infinity,
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10)]),
+          clipBehavior: Clip.hardEdge,
           child: SingleChildScrollView(
             child: DataTable(
-              headingRowColor: MaterialStateProperty.all(Colors.grey[100]),
+              headingRowColor: MaterialStateProperty.all(const Color(0xFF0066B3)),
               columns: const [
-                DataColumn(label: Text('Tanggal', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('Nama', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('No Telp/WA', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('Email', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('Divisi', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('Detail', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold))),
+                DataColumn(label: Text('Tanggal', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
+                DataColumn(label: Text('Nama', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
+                DataColumn(label: Text('No Telp/WA', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
+                DataColumn(label: Text('Email', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
+                DataColumn(label: Text('Divisi', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
+                DataColumn(label: Text('Detail', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
+                DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
               ],
               rows: [
                 _buildDataRow('10 Feb 2026', 'Budi Santoso', '08111222333', 'budi@mail.com', 'IT', 'Belum Ditinjau', context),
@@ -105,7 +106,7 @@ class ManagePendaftaranScreen extends StatelessWidget {
       DataCell(Text(divisi)),
       DataCell(
         ElevatedButton(
-          onPressed: () => onNavigate('Detail Pendaftaran'),
+          onPressed: () => onNavigate('Detail Permohonan'),
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF0066B3),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

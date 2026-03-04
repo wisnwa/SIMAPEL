@@ -51,18 +51,18 @@ class ManageUserScreen extends StatelessWidget {
         Container(
           width: double.infinity,
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10)]),
+          clipBehavior: Clip.hardEdge,
           child: SingleChildScrollView(
-            
             child: DataTable(
-              headingRowColor: MaterialStateProperty.all(Colors.grey[100]),
+              headingRowColor: MaterialStateProperty.all(const Color(0xFF0066B3)),
               columns: const [
-                DataColumn(label: Text('Nama', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('No Telp/WA', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('Email', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('Role', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('Divisi', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('Detail', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('Aksi', style: TextStyle(fontWeight: FontWeight.bold))),
+                DataColumn(label: Text('Nama', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
+                DataColumn(label: Text('No Telp/WA', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
+                DataColumn(label: Text('Email', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
+                DataColumn(label: Text('Role', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
+                DataColumn(label: Text('Divisi', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
+                DataColumn(label: Text('Detail', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
+                DataColumn(label: Text('Aksi', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white,))),
               ],
               rows: [
                 _buildDataRow('Aan Setiawan', '0812345678', 'aan@mail.com', 'user', 'IT', context),

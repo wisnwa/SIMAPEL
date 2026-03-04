@@ -21,21 +21,14 @@ class ManageDivisiScreen extends StatelessWidget {
               boxShadow: [
                 BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10)
               ]),
+          clipBehavior: Clip.hardEdge,
           child: DataTable(
-            headingRowColor: MaterialStateProperty.all(Colors.grey[100]),
+            headingRowColor: MaterialStateProperty.all(const Color(0xFF0066B3)),
             columns: const [
-              DataColumn(
-                  label: Text('Nama Divisi',
-                      style: TextStyle(fontWeight: FontWeight.bold))),
-              DataColumn(
-                  label: Text('PIC Divisi',
-                      style: TextStyle(fontWeight: FontWeight.bold))),
-              DataColumn(
-                  label: Text('No HP PIC',
-                      style: TextStyle(fontWeight: FontWeight.bold))),
-              DataColumn(
-                  label: Text('Aksi',
-                      style: TextStyle(fontWeight: FontWeight.bold))),
+              DataColumn(label: Text('Nama Divisi',style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white))),
+              DataColumn(label: Text('PIC Divisi',style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white))),
+              DataColumn(label: Text('No HP PIC',style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white))),
+              DataColumn(label: Text('Aksi',style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white))),
             ],
             rows: [
               _buildDataRow('IT / Teknologi Informasi', 'Budi Santoso',
