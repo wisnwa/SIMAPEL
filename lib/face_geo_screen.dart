@@ -8,6 +8,24 @@ class FaceGeoScreen extends StatefulWidget {
   State<FaceGeoScreen> createState() => _FaceGeoScreenState();
 }
 
+class LokasiAbsen {
+  final String id;
+  String nama;
+  double lat;
+  double lng;
+  int radius;
+  bool aktif;
+
+  LokasiAbsen({
+    required this.id,
+    required this.nama,
+    required this.lat,
+    required this.lng,
+    required this.radius,
+    this.aktif = true,
+  });
+}
+
 class _FaceGeoScreenState extends State<FaceGeoScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
@@ -23,7 +41,24 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
   final _lngController = TextEditingController(text: '106.816666');
   final _radiusController = TextEditingController(text: '100');
   bool _geoEnabled = true;
-
+  final List<LokasiAbsen> _daftarLokasi = [
+  LokasiAbsen(
+    id: '1',
+    nama: 'Kantor Pusat Jakarta',
+    lat: -6.200000,
+    lng: 106.816666,
+    radius: 100,
+    aktif: true,
+  ),
+  LokasiAbsen(
+    id: '2',
+    nama: 'Kantor Cabang Surabaya',
+    lat: -7.250445,
+    lng: 112.768845,
+    radius: 150,
+    aktif: true,
+  ),
+];
   // Map picker state (simulasi koordinat yang dipilih)
   double _pickedLat = -6.200000;
   double _pickedLng = 106.816666;
@@ -780,42 +815,335 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
   Widget _buildGeoTab() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
         children: [
-          // Kiri: form koordinat
-          Expanded(
-            flex: 2,
-            child: Column(
-              children: [
-                _buildCard(
-                  title: 'Koordinat Kantor Pusat',
-                  icon: Icons.location_on,
-                  child: _buildGeoForm(),
+          // Baris atas: form koordinat + map
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 2,
+                child: Column(
+                  children: [
+                    _buildCard(
+                      title: 'Koordinat Kantor Pusat',
+                      icon: Icons.location_on,
+                      child: _buildGeoForm(),
+                    ),
+                    const SizedBox(height: 20),
+                    _buildCard(
+                      title: 'Radius Toleransi',
+                      icon: Icons.radar,
+                      child: _buildRadiusForm(),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 20),
-                _buildCard(
-                  title: 'Radius Toleransi',
-                  icon: Icons.radar,
-                  child: _buildRadiusForm(),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                flex: 3,
+                child: _buildCard(
+                  title: 'Map Picker — Pilih Lokasi Kantor',
+                  icon: Icons.map,
+                  child: _buildMapPicker(),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(width: 20),
-          // Kanan: map picker
-          Expanded(
-            flex: 3,
-            child: _buildCard(
-              title: 'Map Picker — Pilih Lokasi Kantor',
-              icon: Icons.map,
-              child: _buildMapPicker(),
-            ),
+          const SizedBox(height: 24),
+          // Baris bawah: daftar titik absen
+          _buildCard(
+            title: 'Daftar Titik Lokasi Absen',
+            icon: Icons.place,
+            child: _buildDaftarLokasi(),
           ),
         ],
       ),
     );
   }
+
+Widget _buildDaftarLokasi() {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      // Header info + tombol tambah
+      Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: lightBlue,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFBFDBFE)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.place, color: primaryBlue, size: 14),
+                const SizedBox(width: 6),
+                Text(
+                  '${_daftarLokasi.length} Titik Terdaftar',
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: primaryBlue),
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          ElevatedButton.icon(
+            onPressed: () => _showFormTambahLokasi(),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryBlue,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
+            ),
+            icon: const Icon(Icons.add_location_alt, size: 16),
+            label: const Text('Tambah Titik',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+
+      // List titik lokasi
+      if (_daftarLokasi.isEmpty)
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 40),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF9FAFB),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: borderColor),
+          ),
+          child: const Column(
+            children: [
+              Icon(Icons.location_off, color: textGrey, size: 40),
+              SizedBox(height: 10),
+              Text('Belum ada titik lokasi absen',
+                  style: TextStyle(color: textGrey, fontSize: 13)),
+              SizedBox(height: 4),
+              Text('Klik "Tambah Titik" untuk menambahkan',
+                  style: TextStyle(color: textGrey, fontSize: 11)),
+            ],
+          ),
+        )
+      else
+        // Tabel header
+        Column(
+          children: [
+            // Header tabel
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Row(
+                children: [
+                  SizedBox(width: 40, child: Text('No.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textGrey))),
+                  Expanded(flex: 3, child: Text('Nama Lokasi', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textGrey))),
+                  Expanded(flex: 3, child: Text('Koordinat', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textGrey))),
+                  Expanded(flex: 1, child: Text('Radius', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textGrey))),
+                  SizedBox(width: 60, child: Text('Status', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textGrey))),
+                  SizedBox(width: 80, child: Text('Aksi', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textGrey))),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+
+            // Rows
+            ...List.generate(_daftarLokasi.length, (i) {
+              final lokasi = _daftarLokasi[i];
+              return Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: lokasi.aktif ? borderColor : const Color(0xFFE5E7EB),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.03),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    // No
+                    SizedBox(
+                      width: 40,
+                      child: Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: lokasi.aktif ? primaryBlue : const Color(0xFFE5E7EB),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: Text(
+                            '${i + 1}',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: lokasi.aktif ? Colors.white : textGrey),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Nama Lokasi
+                    Expanded(
+                      flex: 3,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            lokasi.nama,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: lokasi.aktif ? textDark : textGrey,
+                            ),
+                          ),
+                          Text(
+                            'ID: ${lokasi.id}',
+                            style: const TextStyle(fontSize: 10, color: textGrey),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Koordinat
+                    Expanded(
+                      flex: 3,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${lokasi.lat.toStringAsFixed(5)},',
+                            style: const TextStyle(
+                                fontSize: 11, color: textDark, fontFamily: 'monospace'),
+                          ),
+                          Text(
+                            '${lokasi.lng.toStringAsFixed(5)}',
+                            style: const TextStyle(
+                                fontSize: 11, color: textDark, fontFamily: 'monospace'),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Radius
+                    Expanded(
+                      flex: 1,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: primaryBlue.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '${lokasi.radius}m',
+                          style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: primaryBlue),
+                        ),
+                      ),
+                    ),
+
+                    // Status toggle
+                    SizedBox(
+                      width: 60,
+                      child: Transform.scale(
+                        scale: 0.8,
+                        child: Switch(
+                          value: lokasi.aktif,
+                          activeColor: green,
+                          onChanged: (val) {
+                            setState(() => lokasi.aktif = val);
+                          },
+                        ),
+                      ),
+                    ),
+
+                    // Aksi
+                    SizedBox(
+                      width: 80,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          // Edit
+                          InkWell(
+                            onTap: () => _showFormEditLokasi(lokasi),
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: lightBlue,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Icon(Icons.edit,
+                                  size: 14, color: primaryBlue),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          // Hapus
+                          InkWell(
+                            onTap: () => _konfirmasiHapusLokasi(lokasi),
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEE2E2),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Icon(Icons.delete_outline,
+                                  size: 14, color: Color(0xFFDC2626)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
+
+      const SizedBox(height: 16),
+      // Tombol simpan semua
+      SizedBox(
+        width: double.infinity,
+        height: 44,
+        child: ElevatedButton.icon(
+          onPressed: () => _handleSave(),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: green,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10)),
+          ),
+          icon: const Icon(Icons.save, size: 18),
+          label: Text(
+            'Simpan Semua Titik (${_daftarLokasi.length} Lokasi)',
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+          ),
+        ),
+      ),
+    ],
+  );
+}
 
   Widget _buildGeoForm() {
     return Column(
@@ -1656,6 +1984,335 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
     setState(() => _isSaving = false);
     _showSnack('Pengaturan berhasil disimpan!', isSuccess: true);
   }
+
+// ── Form Tambah/ Edit Lokasi ─────────────────────────────────────────────
+void _showFormTambahLokasi() {
+  _showFormLokasi(null);
+}
+
+void _showFormEditLokasi(LokasiAbsen lokasi) {
+  _showFormLokasi(lokasi);
+}
+
+void _showFormLokasi(LokasiAbsen? existing) {
+  final namaCtrl = TextEditingController(text: existing?.nama ?? '');
+  final latCtrl = TextEditingController(
+      text: existing?.lat.toStringAsFixed(6) ?? _pickedLat.toStringAsFixed(6));
+  final lngCtrl = TextEditingController(
+      text: existing?.lng.toStringAsFixed(6) ?? _pickedLng.toStringAsFixed(6));
+  final radiusCtrl =
+      TextEditingController(text: existing?.radius.toString() ?? '100');
+  final isEdit = existing != null;
+
+  showDialog(
+    context: context,
+    builder: (_) => Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Container(
+        width: 400,
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: lightBlue,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    isEdit ? Icons.edit_location_alt : Icons.add_location_alt,
+                    color: primaryBlue,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  isEdit ? 'Edit Titik Lokasi' : 'Tambah Titik Lokasi Absen',
+                  style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: textDark),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Isi data koordinat titik lokasi absen',
+              style: TextStyle(fontSize: 12, color: textGrey),
+            ),
+            const Divider(height: 24, color: borderColor),
+
+            // Nama lokasi
+            const Text('Nama Lokasi',
+                style: TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w600, color: textDark)),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: namaCtrl,
+              style: const TextStyle(fontSize: 13, color: textDark),
+              decoration: _inputDeco('contoh: Kantor Pusat Jakarta').copyWith(
+                prefixIcon: const Icon(Icons.business, size: 18, color: textGrey),
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Lat & Lng sejajar
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Latitude',
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: textDark)),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: latCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true, signed: true),
+                        style: const TextStyle(
+                            fontSize: 13,
+                            color: textDark,
+                            fontFamily: 'monospace'),
+                        decoration: _inputDeco('-6.200000'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Longitude',
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: textDark)),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: lngCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true, signed: true),
+                        style: const TextStyle(
+                            fontSize: 13,
+                            color: textDark,
+                            fontFamily: 'monospace'),
+                        decoration: _inputDeco('106.816666'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Radius
+            const Text('Radius Toleransi (meter)',
+                style: TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w600, color: textDark)),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: radiusCtrl,
+              keyboardType: TextInputType.number,
+              style: const TextStyle(fontSize: 13, color: textDark),
+              decoration: _inputDeco('100').copyWith(
+                prefixIcon: const Icon(Icons.radar, size: 18, color: textGrey),
+                suffixText: 'meter',
+                suffixStyle: const TextStyle(fontSize: 12, color: textGrey),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Pakai koordinat dari map picker
+            GestureDetector(
+              onTap: () {
+                latCtrl.text = _pickedLat.toStringAsFixed(6);
+                lngCtrl.text = _pickedLng.toStringAsFixed(6);
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: lightBlue,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.my_location, color: primaryBlue, size: 14),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Pakai koordinat dari Map Picker: ${_pickedLat.toStringAsFixed(4)}, ${_pickedLng.toStringAsFixed(4)}',
+                      style: const TextStyle(fontSize: 11, color: primaryBlue),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Tombol
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: textGrey,
+                      side: const BorderSide(color: borderColor),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: const Text('Batal'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      if (namaCtrl.text.trim().isEmpty) {
+                        _showSnack('Nama lokasi tidak boleh kosong!');
+                        return;
+                      }
+                      final lat = double.tryParse(latCtrl.text);
+                      final lng = double.tryParse(lngCtrl.text);
+                      final radius = int.tryParse(radiusCtrl.text);
+                      if (lat == null || lng == null || radius == null) {
+                        _showSnack('Format koordinat/radius tidak valid!');
+                        return;
+                      }
+
+                      setState(() {
+                        if (isEdit) {
+                          existing!.nama = namaCtrl.text.trim();
+                          existing.lat = lat;
+                          existing.lng = lng;
+                          existing.radius = radius;
+                        } else {
+                          _daftarLokasi.add(LokasiAbsen(
+                            id: DateTime.now().millisecondsSinceEpoch.toString(),
+                            nama: namaCtrl.text.trim(),
+                            lat: lat,
+                            lng: lng,
+                            radius: radius,
+                          ));
+                        }
+                      });
+                      Navigator.pop(context);
+                      _showSnack(
+                        isEdit ? 'Lokasi berhasil diperbarui!' : 'Titik lokasi berhasil ditambahkan!',
+                        isSuccess: true,
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryBlue,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: Text(
+                      isEdit ? 'Simpan Perubahan' : 'Tambah Lokasi',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+void _konfirmasiHapusLokasi(LokasiAbsen lokasi) {
+  showDialog(
+    context: context,
+    builder: (_) => Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: Container(
+        width: 320,
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEE2E2),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.delete_forever,
+                  color: Color(0xFFDC2626), size: 28),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Hapus Titik Lokasi?',
+              style: TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.w700, color: textDark),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Lokasi "${lokasi.nama}" akan dihapus secara permanen dari daftar titik absen.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, color: textGrey),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: textGrey,
+                      side: const BorderSide(color: borderColor),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: const Text('Batal'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      setState(() => _daftarLokasi.remove(lokasi));
+                      Navigator.pop(context);
+                      _showSnack('Lokasi berhasil dihapus!', isSuccess: true);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFDC2626),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: const Text('Hapus',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 }
 
 // ── Custom Painter untuk background peta ─────────────────────────────────
