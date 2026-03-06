@@ -1,9 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:simapel/dahsboard_screen.dart';
 import 'create_divisi_screen.dart';
-import 'dahsboard_screen.dart';
 import 'manage_divisi_screen.dart';
+import 'presensi_screen.dart';
 import 'wa_gateway_screen.dart';
 import 'face_geo_screen.dart';
+import 'manage_user_screen.dart';
+import 'create_user_screen.dart';
+import 'detail_user_screen.dart';
+import 'manage_permohonan_screen.dart';
+import 'detail_permohonan_screen.dart';
+import 'profile_admin_screen.dart';
+import 'agenda_screen.dart';
+
+/// Breakpoints
+const double kMobileBreakpoint = 600;
+const double kTabletBreakpoint = 900;
 
 class AdminMainLayout extends StatefulWidget {
   const AdminMainLayout({Key? key}) : super(key: key);
@@ -12,211 +24,317 @@ class AdminMainLayout extends StatefulWidget {
   State<AdminMainLayout> createState() => _AdminMainLayoutState();
 }
 
-class _AdminMainLayoutState extends State<AdminMainLayout> {
+class _AdminMainLayoutState extends State<AdminMainLayout>
+    with SingleTickerProviderStateMixin {
   bool isSidebarExpanded = true;
-  String currentRoute = 'Dashboard'; // Default halaman
+  bool isMobileDrawerOpen = false;
+  String currentRoute = 'Dashboard';
+
+  late AnimationController _drawerAnimController;
+  late Animation<double> _drawerSlideAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _drawerAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
+    _drawerSlideAnim = CurvedAnimation(
+      parent: _drawerAnimController,
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  void dispose() {
+    _drawerAnimController.dispose();
+    super.dispose();
+  }
 
   void navigateTo(String route) {
     setState(() {
       currentRoute = route;
+      // Tutup drawer otomatis setelah navigasi di mobile
+      if (isMobileDrawerOpen) _closeMobileDrawer();
+    });
+  }
+
+  void _openMobileDrawer() {
+    setState(() => isMobileDrawerOpen = true);
+    _drawerAnimController.forward();
+  }
+
+  void _closeMobileDrawer() {
+    _drawerAnimController.reverse().then((_) {
+      if (mounted) setState(() => isMobileDrawerOpen = false);
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < kMobileBreakpoint;
+    final isTablet =
+        screenWidth >= kMobileBreakpoint && screenWidth < kTabletBreakpoint;
+
+    // Auto-adjust sidebar state berdasarkan ukuran layar
+    if (isMobile) {
+      isSidebarExpanded = false;
+    } else if (isTablet) {
+      isSidebarExpanded = false;
+    }
+
     return Scaffold(
-      body: Row(
+      body: Stack(
         children: [
-          // SIDEBAR (Sesuai Gambar Mockup)
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            width: isSidebarExpanded ? 250 : 70,
-            color: const Color(0xFF0066B3),
-            child: Column(
-              children: [
-                const SizedBox(height: 16),
-                Align(
-                  alignment: isSidebarExpanded
-                      ? Alignment.centerLeft
-                      : Alignment.center,
-                  child: Padding(
-                    padding: isSidebarExpanded
-                        ? const EdgeInsets.only(left: 16)
-                        : EdgeInsets.zero,
-                    child: IconButton(
-                      icon:
-                          const Icon(Icons.menu, color: Colors.white, size: 30),
-                      onPressed: () {
-                        setState(() {
-                          isSidebarExpanded = !isSidebarExpanded;
-                        });
-                      },
+          // ── LAYOUT UTAMA ──
+          Row(
+            children: [
+              // Sidebar (Desktop & Tablet)
+              if (!isMobile)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeInOut,
+                  width: isSidebarExpanded ? 250 : 70,
+                  color: const Color(0xFF0066B3),
+                  child: _buildSidebarContent(expanded: isSidebarExpanded),
+                ),
+
+              // Konten Utama
+              Expanded(
+                child: Column(
+                  children: [
+                    _buildTopBar(isMobile: isMobile),
+                    const Divider(height: 1, thickness: 1),
+                    Expanded(
+                      child: Container(
+                        color: const Color(0xFFF5F6FA),
+                        child: _buildCurrentScreen(),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 20),
-                Expanded(
-                  child: ListView(
-                    children: [
-                      _buildSidebarItem(Icons.dashboard, 'Dashboard',
-                          isSidebarExpanded, () => navigateTo('Dashboard')),
-                      _buildSidebarDropdown(
-                          Icons.people,
-                          'Manajemen',
-                          ['User', 'Divisi', 'Pendaftaran Magang'],
-                          isSidebarExpanded),
-                      _buildSidebarDropdown(
-                          Icons.monitor,
-                          'Monitoring',
-                          ['Presensi', 'Logbook'],
-                          isSidebarExpanded),
-                      _buildSidebarDropdown(
-                          Icons.settings,
-                          'Pengaturan',
-                          ['WA Gateway API', 'Face ID & Geo'],
-                          isSidebarExpanded),
-                    ],
-                  ),
-                )
-              ],
-            ),
+              ),
+            ],
           ),
 
-          // KONTEN UTAMA (Kanan)
-          Expanded(
-            child: Column(
-              children: [
-                // TOP BAR
-                Container(
-                  height: 70,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  color: Colors.white,
-                  child: Row(
-                    children: [
-                      // Logo Pelindo
-                      Row(
-                        children: [
-                          // Panggil gambar dari folder assets
-                          Image.asset(
-                            'assets/gambar/gambar_1.png',
-                            height:
-                                35, // Atur tinggi gambar (sesuaikan agar pas dengan teks)
-                            fit: BoxFit.contain,
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                      ),
-                      const Spacer(),
-
-                      const SizedBox(width: 30),
-                      // Notifikasi dengan Badge Merah
-                      Stack(
-                        children: [
-                          const Icon(Icons.notifications,
-                              color: Colors.blueAccent, size: 28),
-                          Positioned(
-                            right: 0,
-                            top: 0,
-                            child: Container(
-                              padding: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                  color: Colors.red,
-                                  borderRadius: BorderRadius.circular(10)),
-                              constraints: const BoxConstraints(
-                                  minWidth: 16, minHeight: 16),
-                              child: const Text('6',
-                                  style: TextStyle(
-                                      color: Colors.white, fontSize: 10),
-                                  textAlign: TextAlign.center),
-                            ),
-                          )
-                        ],
-                      ),
-                      const SizedBox(width: 20),
-                      // Pengaturan Bahasa (Dummy)
-                      Row(
-                        children: const [
-                          Icon(Icons.language, color: Colors.blueAccent),
-                          SizedBox(width: 5),
-                          Text("English ⌄",
-                              style: TextStyle(fontWeight: FontWeight.w500)),
-                        ],
-                      ),
-                      const SizedBox(width: 20),
-                      // Tombol Logout
-                      IconButton(
-                        icon: const Icon(Icons.logout, color: Colors.red),
-                        onPressed: () {
-                          Navigator.pushReplacementNamed(context, '/');
-                        },
-                        tooltip: 'Logout',
-                      ),
-                      const SizedBox(width: 20),
-                      // Profil User
-                      Row(
-                        children: [
-                          const CircleAvatar(
-                              backgroundImage: NetworkImage(
-                                  'https://i.pravatar.cc/150?img=1')),
-                          const SizedBox(width: 10),
-                          Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
-                              Text("Narendra Vox Wiguna",
-                                  style:
-                                      TextStyle(fontWeight: FontWeight.bold)),
-                              Text("Admin",
-                                  style: TextStyle(
-                                      fontSize: 12, color: Colors.grey)),
-                            ],
-                          ),
-                          const Icon(Icons.keyboard_arrow_down,
-                              color: Colors.grey),
-                        ],
-                      )
-                    ],
-                  ),
-                ),
-                const Divider(height: 1, thickness: 1),
-
-                // AREA HALAMAN DINAMIS
-                Expanded(
-                  child: Container(
-                    color: const Color(0xFFF5F6FA),
-                    child: _buildCurrentScreen(),
-                  ),
-                ),
-              ],
+          // ── MOBILE DRAWER OVERLAY ──
+          if (isMobile && isMobileDrawerOpen) ...[
+            // Backdrop
+            GestureDetector(
+              onTap: _closeMobileDrawer,
+              child: FadeTransition(
+                opacity: _drawerSlideAnim,
+                child: Container(color: Colors.black54),
+              ),
             ),
-          ),
+
+            // Drawer Panel
+            SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(-1, 0),
+                end: Offset.zero,
+              ).animate(_drawerSlideAnim),
+              child: SizedBox(
+                width: 260,
+                child: Material(
+                  color: const Color(0xFF0066B3),
+                  elevation: 16,
+                  child: _buildSidebarContent(expanded: true),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 
+  // ─────────────────────────── TOP BAR ────────────────────────────
+  Widget _buildTopBar({required bool isMobile}) {
+    return Container(
+      height: 70,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      color: Colors.white,
+      child: Row(
+        children: [
+          // Tombol menu (mobile: buka drawer | desktop: toggle sidebar)
+          IconButton(
+            icon: const Icon(Icons.menu, color: Color(0xFF0066B3)),
+            onPressed: () {
+              if (isMobile) {
+                isMobileDrawerOpen ? _closeMobileDrawer() : _openMobileDrawer();
+              } else {
+                setState(() => isSidebarExpanded = !isSidebarExpanded);
+              }
+            },
+          ),
+          const SizedBox(width: 8),
+          Image.asset('assets/gambar/gambar_1.png',
+              height: 35, fit: BoxFit.contain),
+          const Spacer(),
+          _buildNotificationBadge(),
+          const SizedBox(width: 16),
+          _buildProfileArea(isMobile: isMobile),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileArea({required bool isMobile}) {
+    return InkWell(
+      onTap: () => navigateTo('Profile'),
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          children: [
+            const CircleAvatar(
+              radius: 18,
+              backgroundImage:
+                  NetworkImage("https://ui-avatars.com/api/?name=User&size=150"),
+            ),
+            if (!isMobile) ...[
+              const SizedBox(width: 12),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text("Narendra Vox Wiguna",
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 13)),
+                  Text("Admin",
+                      style: TextStyle(fontSize: 11, color: Colors.grey)),
+                ],
+              ),
+            ],
+            const SizedBox(width: 4),
+            const Icon(Icons.keyboard_arrow_down, color: Colors.grey),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─────────────────────── SIDEBAR CONTENT ────────────────────────
+  Widget _buildSidebarContent({required bool expanded}) {
+    return Column(
+      children: [
+        const SizedBox(height: 16),
+        // Logo / Header area di dalam sidebar (mobile drawer)
+        if (expanded)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                const Icon(Icons.admin_panel_settings,
+                    color: Colors.white, size: 28),
+                const SizedBox(width: 10),
+                const Text(
+                  'SIMAPEL',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      letterSpacing: 1.2),
+                ),
+              ],
+            ),
+          )
+        else
+          const SizedBox(height: 8),
+        const Divider(color: Colors.white24, thickness: 1),
+        Expanded(
+          child: ListView(
+            children: [
+              _buildSidebarItem(
+                  Icons.dashboard, 'Dashboard', expanded, () => navigateTo('Dashboard')),
+              _buildSidebarDropdown(
+                  Icons.people,
+                  'Manajemen',
+                  ['User', 'Divisi', 'Permohonan Magang'],
+                  expanded),
+              _buildSidebarDropdown(
+                  Icons.monitor, 'Monitoring', ['Presensi'], expanded),
+              _buildSidebarDropdown(
+                  Icons.settings,
+                  'Pengaturan',
+                  ['WA Gateway API', 'Face ID & Geo', 'Agenda'],
+                  expanded),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ─────────────────────── CURRENT SCREEN ─────────────────────────
   Widget _buildCurrentScreen() {
     switch (currentRoute) {
       case 'Dashboard':
         return const DashboardScreen();
+      case 'Profile':
+        return ProfileAdminScreen(onNavigate: navigateTo);
       case 'Manajemen Divisi':
+      case 'Divisi':
         return ManageDivisiScreen(onNavigate: navigateTo);
       case 'Create Divisi':
         return CreateDivisiScreen(onNavigate: navigateTo);
+      case 'Presensi':
+        return const PresensiScreen();
       case 'WA Gateway API':
         return WaGatewayScreen();
       case 'Face ID & Geo':
         return FaceGeoScreen();
+      case 'Agenda':
+        return const AgendaScreen();
+      case 'User':
+      case 'Manajemen User':
+        return ManageUserScreen(onNavigate: navigateTo);
+      case 'Create User':
+        return CreateUserScreen(onNavigate: navigateTo);
+      case 'Detail User':
+        return DetailUserScreen(onNavigate: navigateTo);
+      case 'Permohonan Magang':
+        return ManagePermohonanScreen(onNavigate: navigateTo);
+      case 'Detail Permohonan':
+        return DetailPermohonanScreen(onNavigate: navigateTo);
       default:
-        return const Center(child: Text("Halaman dalam pengembangan"));
+        return const DashboardScreen();
     }
+  }
+
+  // ──────────────────── SIDEBAR WIDGETS ───────────────────────────
+  Widget _buildNotificationBadge() {
+    return Stack(
+      children: [
+        const Icon(Icons.notifications, color: Colors.blueAccent, size: 28),
+        Positioned(
+          right: 0,
+          top: 0,
+          child: Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+                color: Colors.red,
+                borderRadius: BorderRadius.circular(10)),
+            constraints:
+                const BoxConstraints(minWidth: 16, minHeight: 16),
+            child: const Text('6',
+                style: TextStyle(color: Colors.white, fontSize: 10),
+                textAlign: TextAlign.center),
+          ),
+        )
+      ],
+    );
   }
 
   Widget _buildSidebarItem(
       IconData icon, String title, bool expanded, VoidCallback onTap) {
-    bool isActive = currentRoute == title;
+    final isActive = currentRoute == title;
     return Container(
-      color: isActive ? Colors.white.withOpacity(0.2) : Colors.transparent,
+      color:
+          isActive ? Colors.white.withOpacity(0.2) : Colors.transparent,
       child: ListTile(
         leading: Icon(icon, color: Colors.white),
         title: expanded
@@ -225,6 +343,7 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
                     color: Colors.white, fontWeight: FontWeight.bold))
             : null,
         onTap: onTap,
+        minLeadingWidth: 0,
       ),
     );
   }
@@ -232,15 +351,27 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
   Widget _buildSidebarDropdown(
       IconData icon, String title, List<String> children, bool expanded) {
     if (!expanded) {
-      return IconButton(
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: IconButton(
           icon: Icon(icon, color: Colors.white),
-          onPressed: () => setState(() => isSidebarExpanded = true));
+          tooltip: title,
+          onPressed: () {
+            // Pada mobile, buka drawer; pada desktop, expand sidebar
+            final screenWidth = MediaQuery.of(context).size.width;
+            if (screenWidth < kMobileBreakpoint) {
+              _openMobileDrawer();
+            } else {
+              setState(() => isSidebarExpanded = true);
+            }
+          },
+        ),
+      );
     }
+
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
-        initiallyExpanded:
-            currentRoute.contains('Divisi') && title == 'Manajemen',
         leading: Icon(icon, color: Colors.white),
         iconColor: Colors.white,
         collapsedIconColor: Colors.white,
@@ -248,7 +379,7 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
             style: const TextStyle(
                 color: Colors.white, fontWeight: FontWeight.bold)),
         children: children.map((child) {
-          bool isChildActive = currentRoute.contains(child);
+          final isChildActive = currentRoute.contains(child);
           return Container(
             color: isChildActive
                 ? Colors.white.withOpacity(0.3)
@@ -256,11 +387,12 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
             child: ListTile(
               contentPadding: const EdgeInsets.only(left: 50),
               title: Text("• $child",
-                  style: const TextStyle(color: Colors.white, fontSize: 14)),
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 14)),
               onTap: () {
                 if (child == 'Divisi') navigateTo('Manajemen Divisi');
-                if (child == 'WA Gateway API') navigateTo('WA Gateway API');
-                if (child == 'Face ID & Geo') navigateTo('Face ID & Geo');
+                else if (child == 'User') navigateTo('Manajemen User');
+                else navigateTo(child);
               },
             ),
           );

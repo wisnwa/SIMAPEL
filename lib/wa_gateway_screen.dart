@@ -88,72 +88,113 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
 
   // ── Page Header ──────────────────────────────────────────────────────────
   Widget _buildPageHeader() {
+    final isMobile = MediaQuery.of(context).size.width < 600;
     return Container(
       width: double.infinity,
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(28, 20, 28, 16),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: lightBlue,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.chat, color: Color(0xFF25D366), size: 24),
-          ),
-          const SizedBox(width: 14),
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'WA Gateway API',
-                style: TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w700, color: textDark),
-              ),
-              SizedBox(height: 2),
-              Text(
-                'Pengaturan > WA Gateway API',
-                style: TextStyle(fontSize: 12, color: textGrey),
-              ),
-            ],
-          ),
-          const Spacer(),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: _isConnected
-                  ? const Color(0xFFDCFCE7)
-                  : const Color(0xFFFEE2E2),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: _isConnected
-                    ? const Color(0xFF86EFAC)
-                    : const Color(0xFFFCA5A5),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+      padding: EdgeInsets.fromLTRB(isMobile ? 16 : 28, 16, isMobile ? 16 : 28, 14),
+      child: isMobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: lightBlue,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.chat,
+                          color: Color(0xFF25D366), size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('WA Gateway API',
+                              style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                  color: textDark)),
+                          Text('Pengaturan > WA Gateway API',
+                              style:
+                                  TextStyle(fontSize: 11, color: textGrey)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _buildStatusBadge(),
+              ],
+            )
+          : Row(
               children: [
                 Container(
-                  width: 8,
-                  height: 8,
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _isConnected ? green : red,
+                    color: lightBlue,
+                    borderRadius: BorderRadius.circular(10),
                   ),
+                  child: const Icon(Icons.chat,
+                      color: Color(0xFF25D366), size: 24),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  _isConnected ? 'API Aktif' : 'API Tidak Aktif',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: _isConnected ? green : red,
-                  ),
+                const SizedBox(width: 14),
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('WA Gateway API',
+                        style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: textDark)),
+                    SizedBox(height: 2),
+                    Text('Pengaturan > WA Gateway API',
+                        style: TextStyle(fontSize: 12, color: textGrey)),
+                  ],
                 ),
+                const Spacer(),
+                _buildStatusBadge(),
               ],
+            ),
+    );
+  }
+
+  Widget _buildStatusBadge() {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: _isConnected
+            ? const Color(0xFFDCFCE7)
+            : const Color(0xFFFEE2E2),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: _isConnected
+              ? const Color(0xFF86EFAC)
+              : const Color(0xFFFCA5A5),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _isConnected ? green : red,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            _isConnected ? 'API Aktif' : 'API Tidak Aktif',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: _isConnected ? green : red,
             ),
           ),
         ],
@@ -173,7 +214,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
             unselectedLabelColor: textGrey,
             indicatorColor: primaryBlue,
             indicatorWeight: 3,
-            labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            labelStyle: const TextStyle(
+                fontWeight: FontWeight.w600, fontSize: 14),
             unselectedLabelStyle:
                 const TextStyle(fontWeight: FontWeight.w400, fontSize: 14),
             tabs: const [
@@ -189,50 +231,83 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
 
   // ── Tab 1: Konfigurasi ───────────────────────────────────────────────────
   Widget _buildKonfigurasiTab() {
+    final isMobile = MediaQuery.of(context).size.width < 600;
+    final padding = isMobile ? 16.0 : 24.0;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 3,
-            child: Column(
+      padding: EdgeInsets.all(padding),
+      child: isMobile
+          // Mobile: kolom vertikal
+          ? Column(
               children: [
                 _buildCard(
                   title: 'Konfigurasi Koneksi',
                   icon: Icons.settings_ethernet,
                   child: _buildKonfigurasiForm(),
                 ),
-                const SizedBox(height: 20),
-                _buildCard(
-                  title: 'Uji Koneksi',
-                  icon: Icons.wifi_tethering,
-                  child: _buildTestKoneksi(),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 20),
-          Expanded(
-            flex: 2,
-            child: Column(
-              children: [
+                const SizedBox(height: 16),
                 _buildCard(
                   title: 'Status Koneksi',
                   icon: Icons.monitor_heart,
                   child: _buildStatusKoneksi(),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
+                _buildCard(
+                  title: 'Uji Koneksi',
+                  icon: Icons.wifi_tethering,
+                  child: _buildTestKoneksi(),
+                ),
+                const SizedBox(height: 16),
                 _buildCard(
                   title: 'Panduan Integrasi',
                   icon: Icons.info_outline,
                   child: _buildPanduan(),
                 ),
               ],
+            )
+          // Desktop: dua kolom
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    children: [
+                      _buildCard(
+                        title: 'Konfigurasi Koneksi',
+                        icon: Icons.settings_ethernet,
+                        child: _buildKonfigurasiForm(),
+                      ),
+                      const SizedBox(height: 20),
+                      _buildCard(
+                        title: 'Uji Koneksi',
+                        icon: Icons.wifi_tethering,
+                        child: _buildTestKoneksi(),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  flex: 2,
+                  child: Column(
+                    children: [
+                      _buildCard(
+                        title: 'Status Koneksi',
+                        icon: Icons.monitor_heart,
+                        child: _buildStatusKoneksi(),
+                      ),
+                      const SizedBox(height: 20),
+                      _buildCard(
+                        title: 'Panduan Integrasi',
+                        icon: Icons.info_outline,
+                        child: _buildPanduan(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -248,13 +323,16 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
           style: const TextStyle(
               fontSize: 13, color: textDark, fontFamily: 'monospace'),
           decoration: _inputDeco('Masukkan API Key').copyWith(
-            prefixIcon: const Icon(Icons.key, size: 18, color: textGrey),
+            prefixIcon:
+                const Icon(Icons.key, size: 18, color: textGrey),
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
                   icon: Icon(
-                    _obscureApiKey ? Icons.visibility_off : Icons.visibility,
+                    _obscureApiKey
+                        ? Icons.visibility_off
+                        : Icons.visibility,
                     size: 18,
                     color: textGrey,
                   ),
@@ -280,7 +358,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
           controller: _endpointController,
           style: const TextStyle(fontSize: 13, color: textDark),
           decoration: _inputDeco('https://api.example.com/send').copyWith(
-            prefixIcon: const Icon(Icons.link, size: 18, color: textGrey),
+            prefixIcon:
+                const Icon(Icons.link, size: 18, color: textGrey),
           ),
         ),
         const SizedBox(height: 16),
@@ -291,44 +370,48 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
           keyboardType: TextInputType.phone,
           style: const TextStyle(fontSize: 13, color: textDark),
           decoration: _inputDeco('628xxxxxxxxxx').copyWith(
-            prefixIcon: const Icon(Icons.phone, size: 18, color: textGrey),
+            prefixIcon:
+                const Icon(Icons.phone, size: 18, color: textGrey),
             helperText: 'Format: 628xxx (tanpa + atau 0 di depan)',
-            helperStyle: const TextStyle(fontSize: 11, color: textGrey),
+            helperStyle:
+                const TextStyle(fontSize: 11, color: textGrey),
           ),
         ),
         const SizedBox(height: 24),
-        Row(
+        // Tombol Simpan + Reset — wrap di mobile
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
           children: [
-            Expanded(
-              child: SizedBox(
-                height: 46,
-                child: ElevatedButton.icon(
-                  onPressed: _isSaving ? null : _handleSave,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryBlue,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                  icon: _isSaving
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                              color: Colors.white, strokeWidth: 2))
-                      : const Icon(Icons.save, size: 18),
-                  label: Text(
-                    _isSaving ? 'Menyimpan...' : 'Simpan Konfigurasi',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 14),
-                  ),
+            SizedBox(
+              height: 46,
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _isSaving ? null : _handleSave,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryBlue,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2))
+                    : const Icon(Icons.save, size: 18),
+                label: Text(
+                  _isSaving ? 'Menyimpan...' : 'Simpan Konfigurasi',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w600, fontSize: 14),
                 ),
               ),
             ),
-            const SizedBox(width: 10),
             SizedBox(
               height: 46,
+              width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: () {
                   setState(() {
@@ -370,9 +453,10 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
           controller: _testPhoneController,
           keyboardType: TextInputType.phone,
           style: const TextStyle(fontSize: 13, color: textDark),
-          decoration: _inputDeco('Nomor tujuan uji coba').copyWith(
-            prefixIcon:
-                const Icon(Icons.send_to_mobile, size: 18, color: textGrey),
+          decoration:
+              _inputDeco('Nomor tujuan uji coba').copyWith(
+            prefixIcon: const Icon(Icons.send_to_mobile,
+                size: 18, color: textGrey),
           ),
         ),
         const SizedBox(height: 14),
@@ -397,7 +481,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                 : const Icon(Icons.chat, size: 18),
             label: Text(
               _isTesting ? 'Mengirim...' : 'Kirim Pesan Uji Coba',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              style: const TextStyle(
+                  fontWeight: FontWeight.w600, fontSize: 14),
             ),
           ),
         ),
@@ -445,7 +530,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                     _isConnected
                         ? 'Terakhir dicek: baru saja'
                         : 'Periksa API Key & Endpoint',
-                    style: const TextStyle(fontSize: 11, color: textGrey),
+                    style:
+                        const TextStyle(fontSize: 11, color: textGrey),
                   ),
                 ],
               ),
@@ -459,7 +545,9 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
             const Text(
               'Aktifkan Gateway',
               style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w500, color: textDark),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: textDark),
             ),
             Switch(
               value: _isConnected,
@@ -472,9 +560,11 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
         const SizedBox(height: 8),
         _buildStatRow(Icons.send, 'Total Pesan Terkirim', '1.248'),
         const SizedBox(height: 10),
-        _buildStatRow(Icons.check_circle_outline, 'Pesan Berhasil', '1.201'),
+        _buildStatRow(
+            Icons.check_circle_outline, 'Pesan Berhasil', '1.201'),
         const SizedBox(height: 10),
-        _buildStatRow(Icons.error_outline, 'Pesan Gagal', '47', isError: true),
+        _buildStatRow(Icons.error_outline, 'Pesan Gagal', '47',
+            isError: true),
         const SizedBox(height: 10),
         _buildStatRow(Icons.speed, 'Avg. Response Time', '312ms'),
       ],
@@ -489,7 +579,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
         const SizedBox(width: 8),
         Expanded(
           child: Text(label,
-              style: const TextStyle(fontSize: 12, color: textGrey)),
+              style:
+                  const TextStyle(fontSize: 12, color: textGrey)),
         ),
         Text(
           value,
@@ -548,40 +639,67 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
 
   // ── Tab 2: Editor Pesan ──────────────────────────────────────────────────
   Widget _buildEditorPesanTab() {
+    final isMobile = MediaQuery.of(context).size.width < 600;
+    final padding = isMobile ? 16.0 : 24.0;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 2,
-            child: _buildCard(
-              title: 'Template Pesan',
-              icon: Icons.list_alt,
-              child: _buildTemplateList(),
-            ),
-          ),
-          const SizedBox(width: 20),
-          Expanded(
-            flex: 4,
-            child: Column(
+      padding: EdgeInsets.all(padding),
+      child: isMobile
+          // Mobile: template list di atas, editor di bawah
+          ? Column(
               children: [
+                _buildCard(
+                  title: 'Template Pesan',
+                  icon: Icons.list_alt,
+                  child: _buildTemplateList(),
+                ),
+                const SizedBox(height: 16),
                 _buildCard(
                   title: 'Edit Pesan',
                   icon: Icons.edit_note,
                   child: _buildMessageEditor(),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 _buildCard(
                   title: 'Variabel Tersedia (klik untuk salin)',
                   icon: Icons.data_object,
                   child: _buildVariableChips(),
                 ),
               ],
+            )
+          // Desktop: dua kolom
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: _buildCard(
+                    title: 'Template Pesan',
+                    icon: Icons.list_alt,
+                    child: _buildTemplateList(),
+                  ),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  flex: 4,
+                  child: Column(
+                    children: [
+                      _buildCard(
+                        title: 'Edit Pesan',
+                        icon: Icons.edit_note,
+                        child: _buildMessageEditor(),
+                      ),
+                      const SizedBox(height: 20),
+                      _buildCard(
+                        title: 'Variabel Tersedia (klik untuk salin)',
+                        icon: Icons.data_object,
+                        child: _buildVariableChips(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -611,7 +729,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
       children: templates.map((t) {
         final isSelected = _selectedTemplate == t['key'];
         return GestureDetector(
-          onTap: () => setState(() => _selectedTemplate = t['key'] as String),
+          onTap: () =>
+              setState(() => _selectedTemplate = t['key'] as String),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             margin: const EdgeInsets.only(bottom: 12),
@@ -641,14 +760,16 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                     t['label'] as String,
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
                       color: isSelected ? primaryBlue : textDark,
                     ),
                   ),
                 ),
                 if (isSelected)
-                  const Icon(Icons.chevron_right, color: primaryBlue, size: 18),
+                  const Icon(Icons.chevron_right,
+                      color: primaryBlue, size: 18),
               ],
             ),
           ),
@@ -683,7 +804,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: templateColor.withOpacity(0.08),
             borderRadius: BorderRadius.circular(8),
@@ -693,12 +815,14 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
             children: [
               Icon(Icons.edit, color: templateColor, size: 16),
               const SizedBox(width: 8),
-              Text(
-                'Mengedit: $templateName',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: templateColor),
+              Expanded(
+                child: Text(
+                  'Mengedit: $templateName',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: templateColor),
+                ),
               ),
             ],
           ),
@@ -707,24 +831,27 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
         TextFormField(
           controller: activeController,
           maxLines: 12,
-          style:
-              const TextStyle(fontSize: 13.5, color: textDark, height: 1.6),
+          style: const TextStyle(
+              fontSize: 13.5, color: textDark, height: 1.6),
           decoration: InputDecoration(
             hintText: 'Tulis isi pesan di sini...',
-            hintStyle: const TextStyle(color: textGrey, fontSize: 13),
+            hintStyle:
+                const TextStyle(color: textGrey, fontSize: 13),
             filled: true,
             fillColor: const Color(0xFFFAFBFC),
             contentPadding: const EdgeInsets.all(16),
             border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: borderColor)),
+                borderSide:
+                    const BorderSide(color: borderColor)),
             enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: borderColor)),
+                borderSide:
+                    const BorderSide(color: borderColor)),
             focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide:
-                    const BorderSide(color: primaryBlue, width: 1.5)),
+                borderSide: const BorderSide(
+                    color: primaryBlue, width: 1.5)),
           ),
         ),
         const SizedBox(height: 6),
@@ -734,38 +861,43 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
             valueListenable: activeController,
             builder: (_, value, __) => Text(
               '${value.text.length} karakter',
-              style: const TextStyle(fontSize: 11, color: textGrey),
+              style:
+                  const TextStyle(fontSize: 11, color: textGrey),
             ),
           ),
         ),
         const SizedBox(height: 16),
-        Row(
+        // Tombol simpan + preview — wrap agar aman di mobile
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
           children: [
-            Expanded(
-              child: SizedBox(
-                height: 44,
-                child: ElevatedButton.icon(
-                  onPressed: () =>
-                      _showSnack('Template berhasil disimpan!', isSuccess: true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryBlue,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                  icon: const Icon(Icons.save, size: 16),
-                  label: const Text('Simpan Template',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w600, fontSize: 13)),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
             SizedBox(
               height: 44,
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => _showSnack(
+                    'Template berhasil disimpan!',
+                    isSuccess: true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryBlue,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const Icon(Icons.save, size: 16),
+                label: const Text('Simpan Template',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 13)),
+              ),
+            ),
+            SizedBox(
+              height: 44,
+              width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: () => _showPreviewDialog(activeController.text),
+                onPressed: () =>
+                    _showPreviewDialog(activeController.text),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: primaryBlue,
                   side: const BorderSide(color: primaryBlue),
@@ -872,7 +1004,9 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
     return Text(
       text,
       style: const TextStyle(
-          fontSize: 13, fontWeight: FontWeight.w600, color: textDark),
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: textDark),
     );
   }
 
@@ -892,7 +1026,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
           borderSide: const BorderSide(color: borderColor)),
       focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: primaryBlue, width: 1.5)),
+          borderSide:
+              const BorderSide(color: primaryBlue, width: 1.5)),
     );
   }
 
@@ -900,11 +1035,12 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor:
-            isSuccess ? const Color(0xFF16A34A) : const Color(0xFF0066B3),
+        backgroundColor: isSuccess
+            ? const Color(0xFF16A34A)
+            : const Color(0xFF0066B3),
         behavior: SnackBarBehavior.floating,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8)),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -930,13 +1066,14 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
   }
 
   void _showPreviewDialog(String message) {
+    final isMobile = MediaQuery.of(context).size.width < 600;
     showDialog(
       context: context,
       builder: (_) => Dialog(
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16)),
         child: Container(
-          width: 360,
+          width: isMobile ? double.infinity : 360,
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -944,7 +1081,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
             children: [
               const Row(
                 children: [
-                  Icon(Icons.chat, color: Color(0xFF25D366), size: 24),
+                  Icon(Icons.chat,
+                      color: Color(0xFF25D366), size: 24),
                   SizedBox(width: 10),
                   Text(
                     'Preview Pesan WA',
@@ -974,8 +1112,10 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                       .replaceAll('{{divisi}}', 'IT')
                       .replaceAll('{{tanggal}}', '09-02-2026')
                       .replaceAll('{{tanggal_mulai}}', '01-03-2026')
-                      .replaceAll('{{tanggal_selesai}}', '31-05-2026')
-                      .replaceAll('{{institusi}}', 'Universitas Indonesia'),
+                      .replaceAll(
+                          '{{tanggal_selesai}}', '31-05-2026')
+                      .replaceAll(
+                          '{{institusi}}', 'Universitas Indonesia'),
                   style: const TextStyle(
                       fontSize: 13, color: textDark, height: 1.6),
                 ),

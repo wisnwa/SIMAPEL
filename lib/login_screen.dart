@@ -194,47 +194,71 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   // ── Widget: Logo SIMAPEL ─────────────────────────────────────────────────
-  Widget _buildSimapelLogo() {
-    return Container(
-      width: 88,
-      height: 88,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFD0D5DD), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: ClipOval(
-        child: Image.asset(
-          'assets/gambar/logosimapel1.jpg',
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.directions_boat_rounded,
-                  color: const Color(0xFF003F88), size: 36),
-              const SizedBox(height: 2),
-              const Text(
-                'SIMAPEL',
-                style: TextStyle(
-                  color: Color(0xFF003F88),
-                  fontSize: 7.5,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1,
+Widget _buildSimapelLogo() {
+  return Column(
+    children: [
+      Container(
+        width: 88,
+        height: 88,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white,
+          border: Border.all(color: const Color(0xFFD0D5DD), width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipOval(
+          child: Image.asset(
+            'assets/gambar/logosimapel1.jpg',
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.directions_boat_rounded,
+                    color: const Color(0xFF003F88), size: 36),
+                const SizedBox(height: 2),
+                const Text(
+                  'SIMAPEL',
+                  style: TextStyle(
+                    color: Color(0xFF003F88),
+                    fontSize: 7.5,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    );
-  }
+      const SizedBox(height: 12),
+      // ── Tulisan SIMAPEL di bawah logo ──
+      const Text(
+        'SIMAPEL',
+        style: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+          color: Color(0xFF003F88),
+          letterSpacing: 3,
+        ),
+      ),
+      const SizedBox(height: 4),
+      const Text(
+        'Sistem Informasi Magang Pelindo',
+        style: TextStyle(
+          fontSize: 12,
+          color: Color(0xFF6B7A8D),
+          letterSpacing: 0.3,
+        ),
+      ),
+    ],
+  );
+}
 
   // ── Widget: Card Login ───────────────────────────────────────────────────
   Widget _buildLoginCard(BuildContext context) {
