@@ -32,7 +32,7 @@ class DetailUserScreen extends StatelessWidget {
                 child: CircleAvatar(
                   radius: 50,
                   backgroundColor: Colors.grey[200],
-                  backgroundImage: const NetworkImage('https://i.pravatar.cc/150?img=11'),
+                  backgroundImage: const NetworkImage("https://ui-avatars.com/api/?name=User&size=150"),
                 ),
               ),
               const SizedBox(height: 30),
