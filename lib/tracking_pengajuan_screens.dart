@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
 import 'package:simapel/hasil_tracking_screens.dart';
 
 class TrackingPengajuanScreen extends StatefulWidget {
@@ -12,6 +14,9 @@ class TrackingPengajuanScreen extends StatefulWidget {
 class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
   final TextEditingController _namaController = TextEditingController();
   final TextEditingController _telpController = TextEditingController();
+  
+  // VARIABEL AAN: Untuk indikator loading saat mencari data
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -19,6 +24,113 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
     _telpController.dispose();
     super.dispose();
   }
+
+  // --- LOGIKA BACKEND AAN DIMULAI ---
+  void _handleSearch() async {
+    String inputNama = _namaController.text.trim();
+    String inputTelp = _telpController.text.trim();
+
+    if (inputNama.isEmpty || inputTelp.isEmpty) {
+      _showErrorSnackBar('Harap isi nama dan nomor telepon!');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      // 1. Cari data di koleksi submissions berdasarkan Nama dan No Telp
+      final querySub = await FirebaseFirestore.instance
+          .collection('submissions')
+          .where('namaLengkap', isEqualTo: inputNama)
+          .where('noTelpWA', isEqualTo: inputTelp)
+          .get();
+
+      if (!mounted) return;
+
+      if (querySub.docs.isEmpty) {
+        setState(() => _isLoading = false);
+        _showErrorSnackBar('Data pengajuan tidak ditemukan.');
+        return;
+      }
+
+      // Ambil data submission pertama yang ditemukan
+      var subData = querySub.docs.first.data();
+      String idDivisi = subData['idDivisi'] ?? '';
+      String namaDivisiTampil = idDivisi; // Default jika doc divisi tidak ketemu
+
+      // 2. Ambil Nama Divisi dari koleksi 'divisi' (Relasi ID)
+      if (idDivisi.isNotEmpty) {
+        final divDoc = await FirebaseFirestore.instance
+            .collection('divisi')
+            .doc(idDivisi)
+            .get();
+
+        if (divDoc.exists) {
+          // Mengambil field 'namaDivisi' dari koleksi divisi
+          namaDivisiTampil = divDoc.data()?['namaDivisi'] ?? idDivisi;
+        }
+      }
+
+      // 3. Konversi Tanggal 'dibuatPada'
+      String tanggalFormatted = "-";
+      if (subData['dibuatPada'] != null) {
+        try {
+          Timestamp t = subData['dibuatPada'] as Timestamp;
+          tanggalFormatted = DateFormat('dd-MM-yyyy').format(t.toDate());
+        } catch (e) {
+          tanggalFormatted = subData['dibuatPada'].toString();
+        }
+      }
+
+      // 4. Map ke Model HasilTracking
+      final hasil = HasilTracking(
+        nama: subData['namaLengkap'] ?? '',
+        noTelp: subData['noTelpWA'] ?? '',
+        tanggalPengajuan: tanggalFormatted,
+        divisi: namaDivisiTampil,
+        status: _mapStatus(subData['status'] ?? 'pending'),
+      );
+
+      setState(() => _isLoading = false);
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => HasilTrackingScreen(data: hasil)),
+      );
+    } catch (e) {
+      setState(() => _isLoading = false);
+      _showErrorSnackBar('Terjadi kesalahan database: $e');
+    }
+  }
+
+  // Fungsi untuk menyamakan status dari Database ke UI
+  String _mapStatus(String status) {
+    switch (status.toLowerCase()) {
+      case 'pending':
+        return 'Proses';
+      case 'diterima':
+      case 'approved':
+        return 'Diterima';
+      case 'ditolak':
+      case 'rejected':
+        return 'Ditolak';
+      default:
+        // Jika status di DB sudah 'Proses', langsung kembalikan
+        return status;
+    }
+  }
+
+  void _showErrorSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.orange[800],
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
+  // --- LOGIKA BACKEND AAN SELESAI ---
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +233,8 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
                           width: 160,
                           height: 48,
                           child: ElevatedButton(
-                            onPressed: _handleSearch,
+                            // GABUNGAN UI VOX & BACKEND AAN
+                            onPressed: _isLoading ? null : _handleSearch,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF0077B6),
                               foregroundColor: Colors.white,
@@ -130,9 +243,19 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            child: const Text('Cari',
-                                style: TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.w600)),
+                            child: _isLoading
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Cari',
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600)),
                           ),
                         ),
                       ),
@@ -194,35 +317,6 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
         ),
       ),
       style: const TextStyle(fontSize: 14, color: Color(0xFF1E2B3C)),
-    );
-  }
-
-  void _handleSearch() {
-    if (_namaController.text.trim().isEmpty ||
-        _telpController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Harap isi nama dan nomor telepon!'),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
-      return;
-    }
-
-    // Ganti dengan data dari API Anda
-    final hasil = HasilTracking(
-      nama: _namaController.text.trim(),
-      noTelp: _telpController.text.trim(),
-      tanggalPengajuan: '09-02-2026',
-      divisi: 'IT',
-      status: 'Proses', // 'Proses' | 'Diterima' | 'Ditolak'
-    );
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => HasilTrackingScreen(data: hasil)),
     );
   }
 }

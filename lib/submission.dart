@@ -16,8 +16,10 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
   final _selesaiController = TextEditingController();
   final _telpController    = TextEditingController();
   final _emailController   = TextEditingController();
-  final _divisiController  = TextEditingController();
   final _dosenController   = TextEditingController();
+
+  // VARIABEL AAN: Untuk menampung ID Divisi dari Dropdown Firestore
+  String? _selectedDivisiId;
 
   bool _isSaving = false;
 
@@ -116,16 +118,18 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
     );
   }
 
-  // ── Simpan ke Firestore ────────────────────────────────────────────────
+  // ── Simpan ke Firestore (MENGGUNAKAN LOGIKA AAN) ────────────────────────
   Future<void> _simpanKeFirestore() async {
     final fields = [
       _namaController, _kampusController, _mulaiController,
       _selesaiController, _telpController, _emailController,
-      _divisiController, _dosenController,
+      _dosenController,
     ];
-    if (fields.any((c) => c.text.trim().isEmpty)) {
+    
+    // Validasi input termasuk dropdown divisi (Logika Aan)
+    if (fields.any((c) => c.text.trim().isEmpty) || _selectedDivisiId == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Harap isi semua informasi formulir!'),
+        content: Text('Harap isi semua informasi formulir (termasuk pilihan Divisi)!'),
         backgroundColor: Colors.red,
       ));
       return;
@@ -139,7 +143,7 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
         'direviewPada':         null,
         'docUrl':               'Surat Pengantar',
         'email':                _emailController.text.trim(),
-        'idDivisi':             _divisiController.text.trim(),
+        'idDivisi':             _selectedDivisiId, // Diambil dari Dropdown Aan
         'namaDosenGuru':        _dosenController.text.trim(),
         'namaLengkap':          _namaController.text.trim(),
         'noTelpWA':             _telpController.text.trim(),
@@ -166,7 +170,10 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
     _namaController.clear();    _kampusController.clear();
     _mulaiController.clear();   _selesaiController.clear();
     _telpController.clear();    _emailController.clear();
-    _divisiController.clear();  _dosenController.clear();
+    _dosenController.clear();
+    setState(() {
+      _selectedDivisiId = null; // Reset Dropdown Aan
+    });
   }
 
   // ── BUILD ──────────────────────────────────────────────────────────────
@@ -180,25 +187,21 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
         _buildHeader(),
         Expanded(
           child: Stack(children: [
-            // Watermark logo
             Center(
               child: Opacity(
                 opacity: 0.07,
                 child: Image.asset('assets/gambar/gambar_2.png', width: 340),
               ),
             ),
-            // Dekorasi pojok kanan bawah — sembunyikan di mobile agar tidak mengganggu form
             if (!_isMobile)
               Positioned(
                 bottom: 0, right: 0,
                 child: Image.asset('assets/gambar/gambar_3.png', width: 220),
               ),
-            // Konten form
             SingleChildScrollView(
               padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 28),
               child: Center(
                 child: ConstrainedBox(
-                  // Batasi lebar maksimal di desktop agar teks tidak terlalu lebar
                   constraints: const BoxConstraints(maxWidth: 780),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     _buildSectionTitle('Data Pribadi'),
@@ -213,7 +216,6 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                     const SizedBox(height: 8),
                     _buildSectionTitle('Periode Magang'),
                     const SizedBox(height: 12),
-                    // Periode mulai & selesai — sejajar di desktop, tumpuk di mobile
                     _isMobile
                         ? Column(children: [
                             _buildField('Tanggal Mulai *', _mulaiController,
@@ -232,7 +234,6 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                     const SizedBox(height: 8),
                     _buildSectionTitle('Kontak & Divisi'),
                     const SizedBox(height: 12),
-                    // Telp & email — sejajar di desktop
                     _isMobile
                         ? Column(children: [
                             _buildField('No. Telp / WA *', _telpController,
@@ -256,9 +257,9 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                                 keyboardType: TextInputType.emailAddress)),
                           ]),
 
-                    _buildField('Pilih Divisi *', _divisiController,
-                        hint: 'contoh: IT, HRD, Keuangan',
-                        icon: Icons.business_outlined),
+                    // GANTI: Widget Dropdown Dinamis dari Firestore ala Aan yang dibungkus UI Vox
+                    _buildDivisiDropdownField(),
+                    
                     _buildField('Nama Dosen / Guru Pembimbing *', _dosenController,
                         hint: 'Nama lengkap pembimbing',
                         icon: Icons.supervisor_account_outlined),
@@ -271,7 +272,6 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                     _buildFileUploadField('Foto Diri *', Icons.photo_camera_outlined),
 
                     const SizedBox(height: 36),
-                    // Tombol submit
                     SizedBox(
                       width: double.infinity,
                       height: 52,
@@ -298,7 +298,6 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
             ),
           ]),
         ),
-        // Footer bar
         Container(height: 30, color: primaryBlue),
       ]),
     );
@@ -316,7 +315,6 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
         border: Border(bottom: BorderSide(color: Colors.black12)),
       ),
       child: _isMobile
-          // Mobile: logo kiri, judul tengah, tombol kanan (compact)
           ? Row(children: [
               Image.asset('assets/gambar/gambar_1.png', height: 32),
               const SizedBox(width: 10),
@@ -328,7 +326,6 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
               const SizedBox(width: 6),
               _menuUtamaBtn(compact: true),
             ])
-          // Desktop: logo | judul | tombol
           : Row(children: [
               Image.asset('assets/gambar/gambar_1.png', height: 40),
               const Expanded(
@@ -370,7 +367,58 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
     ]);
   }
 
-  // ── Field input ─────────────────────────────────────────────────────────
+  // ── DROPDOWN DIVISI (GABUNGAN UI VOX & BACKEND AAN) ────────────────────
+  Widget _buildDivisiDropdownField() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Pilih Divisi *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E2B3C))),
+          const SizedBox(height: 6),
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance.collection('divisi').snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: LinearProgressIndicator(color: primaryBlue));
+              }
+              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                return const Text('Tidak ada data divisi', style: TextStyle(color: Colors.red));
+              }
+              return DropdownButtonFormField<String>(
+                value: _selectedDivisiId,
+                hint: const Text('contoh: IT, HRD, Keuangan', style: TextStyle(fontSize: 13, color: Color(0xFF9BA5B2))),
+                icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF6B7A8D)),
+                decoration: InputDecoration(
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.business_outlined, size: 18, color: Color(0xFF6B7A8D)),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                  filled: true,
+                  fillColor: const Color(0xFFFAFBFC),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFDDE3EE))),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFDDE3EE))),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: primaryBlue, width: 1.5)),
+                ),
+                items: snapshot.data!.docs.map((doc) {
+                  return DropdownMenuItem<String>(
+                    value: doc.id,
+                    child: Text(doc['namaDivisi'] ?? '', style: const TextStyle(fontSize: 13)),
+                  );
+                }).toList(),
+                onChanged: (val) {
+                  setState(() {
+                    _selectedDivisiId = val;
+                  });
+                },
+              );
+            }
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Field input biasa ───────────────────────────────────────────────────
   Widget _buildField(
     String label,
     TextEditingController ctrl, {
@@ -464,7 +512,7 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
     _namaController.dispose();    _kampusController.dispose();
     _mulaiController.dispose();   _selesaiController.dispose();
     _telpController.dispose();    _emailController.dispose();
-    _divisiController.dispose();  _dosenController.dispose();
+    _dosenController.dispose();
     super.dispose();
   }
 }
