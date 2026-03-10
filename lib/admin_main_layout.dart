@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'; // Tambahkan ini
 import 'package:simapel/dahsboard_screen.dart';
 import 'create_divisi_screen.dart';
 import 'manage_divisi_screen.dart';
@@ -18,7 +19,8 @@ const double kMobileBreakpoint = 600;
 const double kTabletBreakpoint = 900;
 
 class AdminMainLayout extends StatefulWidget {
-  const AdminMainLayout({Key? key}) : super(key: key);
+  final String adminEmail; // Tambahkan parameter untuk identifikasi user
+  const AdminMainLayout({Key? key, required this.adminEmail}) : super(key: key);
 
   @override
   State<AdminMainLayout> createState() => _AdminMainLayoutState();
@@ -29,6 +31,9 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
   bool isSidebarExpanded = true;
   bool isMobileDrawerOpen = false;
   String currentRoute = 'Dashboard';
+
+  // Variabel penampung data dari Firebase
+  Map<String, dynamic>? adminData;
 
   late AnimationController _drawerAnimController;
   late Animation<double> _drawerSlideAnim;
@@ -55,7 +60,6 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
   void navigateTo(String route) {
     setState(() {
       currentRoute = route;
-      // Tutup drawer otomatis setelah navigasi di mobile
       if (isMobileDrawerOpen) _closeMobileDrawer();
     });
   }
@@ -78,76 +82,79 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     final isTablet =
         screenWidth >= kMobileBreakpoint && screenWidth < kTabletBreakpoint;
 
-    // Auto-adjust sidebar state berdasarkan ukuran layar
-    if (isMobile) {
-      isSidebarExpanded = false;
-    } else if (isTablet) {
+    if (isMobile || isTablet) {
       isSidebarExpanded = false;
     }
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          // ── LAYOUT UTAMA ──
-          Row(
-            children: [
-              // Sidebar (Desktop & Tablet)
-              if (!isMobile)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeInOut,
-                  width: isSidebarExpanded ? 250 : 70,
-                  color: const Color(0xFF0066B3),
-                  child: _buildSidebarContent(expanded: isSidebarExpanded),
-                ),
+    // ── KONEKSI FIREBASE STREAM ──
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .where('email', isEqualTo: widget.adminEmail)
+          .limit(1)
+          .snapshots(),
+      builder: (context, snapshot) {
+        // Ambil data jika tersedia
+        if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
+          adminData = snapshot.data!.docs.first.data() as Map<String, dynamic>;
+        }
 
-              // Konten Utama
-              Expanded(
-                child: Column(
-                  children: [
-                    _buildTopBar(isMobile: isMobile),
-                    const Divider(height: 1, thickness: 1),
-                    Expanded(
-                      child: Container(
-                        color: const Color(0xFFF5F6FA),
-                        child: _buildCurrentScreen(),
-                      ),
+        return Scaffold(
+          body: Stack(
+            children: [
+              Row(
+                children: [
+                  if (!isMobile)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeInOut,
+                      width: isSidebarExpanded ? 250 : 70,
+                      color: const Color(0xFF0066B3),
+                      child: _buildSidebarContent(expanded: isSidebarExpanded),
                     ),
-                  ],
-                ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _buildTopBar(isMobile: isMobile),
+                        const Divider(height: 1, thickness: 1),
+                        Expanded(
+                          child: Container(
+                            color: const Color(0xFFF5F6FA),
+                            child: _buildCurrentScreen(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
+              if (isMobile && isMobileDrawerOpen) ...[
+                GestureDetector(
+                  onTap: _closeMobileDrawer,
+                  child: FadeTransition(
+                    opacity: _drawerSlideAnim,
+                    child: Container(color: Colors.black54),
+                  ),
+                ),
+                SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(-1, 0),
+                    end: Offset.zero,
+                  ).animate(_drawerSlideAnim),
+                  child: SizedBox(
+                    width: 260,
+                    child: Material(
+                      color: const Color(0xFF0066B3),
+                      elevation: 16,
+                      child: _buildSidebarContent(expanded: true),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
-
-          // ── MOBILE DRAWER OVERLAY ──
-          if (isMobile && isMobileDrawerOpen) ...[
-            // Backdrop
-            GestureDetector(
-              onTap: _closeMobileDrawer,
-              child: FadeTransition(
-                opacity: _drawerSlideAnim,
-                child: Container(color: Colors.black54),
-              ),
-            ),
-
-            // Drawer Panel
-            SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(-1, 0),
-                end: Offset.zero,
-              ).animate(_drawerSlideAnim),
-              child: SizedBox(
-                width: 260,
-                child: Material(
-                  color: const Color(0xFF0066B3),
-                  elevation: 16,
-                  child: _buildSidebarContent(expanded: true),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -159,7 +166,6 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
       color: Colors.white,
       child: Row(
         children: [
-          // Tombol menu (mobile: buka drawer | desktop: toggle sidebar)
           IconButton(
             icon: const Icon(Icons.menu, color: Color(0xFF0066B3)),
             onPressed: () {
@@ -182,6 +188,7 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     );
   }
 
+  // ── AREA PROFIL (SINKRON FIREBASE) ──
   Widget _buildProfileArea({required bool isMobile}) {
     return InkWell(
       onTap: () => navigateTo('Profile'),
@@ -190,22 +197,29 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
         padding: const EdgeInsets.all(8),
         child: Row(
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 18,
-              backgroundImage:
-                  NetworkImage("https://ui-avatars.com/api/?name=User&size=150"),
+              backgroundColor: const Color(0xFF0066B3),
+              child: Text(
+                adminData?['nama']?[0].toUpperCase() ?? "A",
+                style: const TextStyle(color: Colors.white, fontSize: 14),
+              ),
             ),
             if (!isMobile) ...[
               const SizedBox(width: 12),
               Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text("Narendra Vox Wiguna",
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13)),
-                  Text("Admin",
-                      style: TextStyle(fontSize: 11, color: Colors.grey)),
+                children: [
+                  Text(
+                    adminData?['nama'] ?? "Loading...",
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  Text(
+                    adminData?['role'] ?? "Admin",
+                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  ),
                 ],
               ),
             ],
@@ -222,7 +236,6 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     return Column(
       children: [
         const SizedBox(height: 16),
-        // Logo / Header area di dalam sidebar (mobile drawer)
         if (expanded)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -248,20 +261,14 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
         Expanded(
           child: ListView(
             children: [
-              _buildSidebarItem(
-                  Icons.dashboard, 'Dashboard', expanded, () => navigateTo('Dashboard')),
-              _buildSidebarDropdown(
-                  Icons.people,
-                  'Manajemen',
-                  ['User', 'Divisi', 'Permohonan Magang'],
-                  expanded),
+              _buildSidebarItem(Icons.dashboard, 'Dashboard', expanded,
+                  () => navigateTo('Dashboard')),
+              _buildSidebarDropdown(Icons.people, 'Manajemen',
+                  ['User', 'Divisi', 'Permohonan Magang'], expanded),
               _buildSidebarDropdown(
                   Icons.monitor, 'Monitoring', ['Presensi'], expanded),
-              _buildSidebarDropdown(
-                  Icons.settings,
-                  'Pengaturan',
-                  ['WA Gateway API', 'Face ID & Geo', 'Agenda'],
-                  expanded),
+              _buildSidebarDropdown(Icons.settings, 'Pengaturan',
+                  ['WA Gateway API', 'Face ID & Geo', 'Agenda'], expanded),
             ],
           ),
         ),
@@ -269,13 +276,13 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     );
   }
 
-  // ─────────────────────── CURRENT SCREEN ─────────────────────────
   Widget _buildCurrentScreen() {
     switch (currentRoute) {
       case 'Dashboard':
         return const DashboardScreen();
       case 'Profile':
-        return ProfileAdminScreen(onNavigate: navigateTo);
+        return ProfileAdminScreen(
+            userData: adminData); // Teruskan data Firebase
       case 'Manajemen Divisi':
       case 'Divisi':
         return ManageDivisiScreen(onNavigate: navigateTo);
@@ -305,7 +312,7 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     }
   }
 
-  // ──────────────────── SIDEBAR WIDGETS ───────────────────────────
+  // ── NOTIFICATION BADGE ASLI ──
   Widget _buildNotificationBadge() {
     return Stack(
       children: [
@@ -316,10 +323,8 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
           child: Container(
             padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
-                color: Colors.red,
-                borderRadius: BorderRadius.circular(10)),
-            constraints:
-                const BoxConstraints(minWidth: 16, minHeight: 16),
+                color: Colors.red, borderRadius: BorderRadius.circular(10)),
+            constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
             child: const Text('6',
                 style: TextStyle(color: Colors.white, fontSize: 10),
                 textAlign: TextAlign.center),
@@ -333,8 +338,7 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
       IconData icon, String title, bool expanded, VoidCallback onTap) {
     final isActive = currentRoute == title;
     return Container(
-      color:
-          isActive ? Colors.white.withOpacity(0.2) : Colors.transparent,
+      color: isActive ? Colors.white.withOpacity(0.2) : Colors.transparent,
       child: ListTile(
         leading: Icon(icon, color: Colors.white),
         title: expanded
@@ -357,7 +361,6 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
           icon: Icon(icon, color: Colors.white),
           tooltip: title,
           onPressed: () {
-            // Pada mobile, buka drawer; pada desktop, expand sidebar
             final screenWidth = MediaQuery.of(context).size.width;
             if (screenWidth < kMobileBreakpoint) {
               _openMobileDrawer();
@@ -387,12 +390,14 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
             child: ListTile(
               contentPadding: const EdgeInsets.only(left: 50),
               title: Text("• $child",
-                  style: const TextStyle(
-                      color: Colors.white, fontSize: 14)),
+                  style: const TextStyle(color: Colors.white, fontSize: 14)),
               onTap: () {
-                if (child == 'Divisi') navigateTo('Manajemen Divisi');
-                else if (child == 'User') navigateTo('Manajemen User');
-                else navigateTo(child);
+                if (child == 'Divisi')
+                  navigateTo('Manajemen Divisi');
+                else if (child == 'User')
+                  navigateTo('Manajemen User');
+                else
+                  navigateTo(child);
               },
             ),
           );

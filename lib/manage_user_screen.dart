@@ -1,69 +1,162 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-class ManageUserScreen extends StatelessWidget {
+class ManageUserScreen extends StatefulWidget {
   final Function(String) onNavigate;
-  const ManageUserScreen({Key? key, required this.onNavigate}) : super(key: key);
+  const ManageUserScreen({Key? key, required this.onNavigate})
+      : super(key: key);
+
+  @override
+  State<ManageUserScreen> createState() => _ManageUserScreenState();
+}
+
+class _ManageUserScreenState extends State<ManageUserScreen> {
+  String searchQuery = "";
+  String? selectedDivisi = 'Semua Divisi';
+
+  // Helper untuk mendapatkan Nama Divisi berdasarkan ID
+  String getNamaDivisi(String id, List<QueryDocumentSnapshot> divisiDocs) {
+    if (id == '-' || id.isEmpty) return 'Tanpa Divisi';
+    try {
+      final doc = divisiDocs.firstWhere(
+        (d) => (d.data() as Map<String, dynamic>)['idDivisi'] == id,
+      );
+      return (doc.data() as Map<String, dynamic>)['namaDivisi'] ?? 'Tanpa Nama';
+    } catch (e) {
+      return id;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 600;
 
-    return ListView(
-      padding: EdgeInsets.all(isMobile ? 16 : 30),
-      children: [
-        // ── HEADER + TOMBOL CREATE ──
-        isMobile
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("Manajemen User",
-                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 12),
-                  _buildCreateButton(),
-                ],
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text("Manajemen User",
-                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                  _buildCreateButton(),
-                ],
-              ),
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance.collection('divisi').snapshots(),
+      builder: (context, divisiSnapshot) {
+        // Ambil data divisi dari Firestore
+        final divisiDocs = divisiSnapshot.data?.docs ?? [];
 
-        const SizedBox(height: 20),
+        return ListView(
+          padding: EdgeInsets.all(isMobile ? 16 : 30),
+          children: [
+            // ── HEADER ──
+            _buildHeader(isMobile),
 
-        // ── FILTER ──
-        isMobile
-            ? Column(
-                children: [
-                  _buildSearchField(),
-                  const SizedBox(height: 12),
-                  _buildDivisiDropdown(),
-                ],
-              )
-            : Row(
-                children: [
-                  Expanded(flex: 2, child: _buildSearchField()),
-                  const SizedBox(width: 16),
-                  Expanded(flex: 1, child: _buildDivisiDropdown()),
-                ],
-              ),
+            const SizedBox(height: 20),
 
-        const SizedBox(height: 20),
+            // ── FILTER ──
+            isMobile
+                ? Column(
+                    children: [
+                      _buildSearchField(),
+                      const SizedBox(height: 12),
+                      _buildDivisiDropdown(divisiDocs),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(flex: 2, child: _buildSearchField()),
+                      const SizedBox(width: 16),
+                      Expanded(
+                          flex: 1, child: _buildDivisiDropdown(divisiDocs)),
+                    ],
+                  ),
 
-        // ── TABEL ──
-        isMobile
-            ? _buildMobileCardList(context)
-            : _buildDesktopTable(context),
-      ],
+            const SizedBox(height: 20),
+
+            // ── DATA USERS ──
+            StreamBuilder<QuerySnapshot>(
+              stream:
+                  FirebaseFirestore.instance.collection('users').snapshots(),
+              builder: (context, userSnapshot) {
+                if (userSnapshot.hasError)
+                  return const Center(child: Text("Terjadi kesalahan"));
+                if (userSnapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                var userDocs = userSnapshot.data!.docs.where((doc) {
+                  var data = doc.data() as Map<String, dynamic>;
+                  bool matchName = data['nama']
+                      .toString()
+                      .toLowerCase()
+                      .contains(searchQuery.toLowerCase());
+
+                  // Filter berdasarkan ID Divisi (div_001, dsb) atau 'Semua Divisi'
+                  bool matchDivisi = (selectedDivisi == 'Semua Divisi' ||
+                      data['idDivisi'] == selectedDivisi);
+
+                  return matchName && matchDivisi;
+                }).toList();
+
+                return isMobile
+                    ? _buildMobileCardList(context, userDocs, divisiDocs)
+                    : _buildDesktopTable(context, userDocs, divisiDocs);
+              },
+            ),
+          ],
+        );
+      },
     );
   }
 
-  // ─────────────── HEADER WIDGETS ──────────────────────
-  Widget _buildCreateButton() {
-    return ElevatedButton.icon(
-      onPressed: () => onNavigate('Create User'),
+  // ─────────────── DROPDOWN DENGAN VALIDASI DUPLIKAT ──────────────────────
+
+  Widget _buildDivisiDropdown(List<QueryDocumentSnapshot> divisiDocs) {
+    // 1. Gunakan Set untuk melacak ID unik agar tidak ada duplikat di items
+    Set<String> uniqueIds = {'Semua Divisi'};
+
+    // 2. Inisialisasi item dropdown
+    List<DropdownMenuItem<String>> items = [
+      const DropdownMenuItem(value: 'Semua Divisi', child: Text('Semua Divisi'))
+    ];
+
+    for (var doc in divisiDocs) {
+      var data = doc.data() as Map<String, dynamic>;
+      String? id = data['idDivisi'];
+      String? nama = data['namaDivisi'];
+
+      // 3. Hanya tambahkan jika ID valid dan belum ada di Set
+      if (id != null && id.isNotEmpty && !uniqueIds.contains(id)) {
+        items.add(DropdownMenuItem(
+          value: id,
+          child: Text(nama ?? "Tanpa Nama"),
+        ));
+        uniqueIds.add(id); // Tandai ID ini sudah terdaftar
+      }
+    }
+
+    // 4. VALIDASI: Jika selectedDivisi tidak ada di daftar unik, reset ke 'Semua Divisi'
+    // Ini krusial untuk mencegah "Assertion failed"
+    String safeValue =
+        uniqueIds.contains(selectedDivisi) ? selectedDivisi! : 'Semua Divisi';
+
+    return DropdownButtonFormField<String>(
+      value: safeValue,
+      decoration: InputDecoration(
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide.none),
+      ),
+      items: items,
+      onChanged: (val) {
+        setState(() {
+          selectedDivisi = val;
+        });
+      },
+    );
+  }
+
+  // ─────────────── HEADER & SEARCH ──────────────────────
+
+  Widget _buildHeader(bool isMobile) {
+    final title = const Text("Manajemen User",
+        style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold));
+    final button = ElevatedButton.icon(
+      onPressed: () => widget.onNavigate('Create User'),
       icon: const Icon(Icons.person_add, color: Colors.white, size: 18),
       label: const Text("Tambah User",
           style: TextStyle(color: Colors.white, fontSize: 14)),
@@ -73,10 +166,19 @@ class ManageUserScreen extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
     );
+
+    return isMobile
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [title, const SizedBox(height: 12), button])
+        : Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [title, button]);
   }
 
   Widget _buildSearchField() {
     return TextField(
+      onChanged: (value) => setState(() => searchQuery = value),
       decoration: InputDecoration(
         hintText: "Search Name...",
         prefixIcon: const Icon(Icons.search),
@@ -89,25 +191,12 @@ class ManageUserScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildDivisiDropdown() {
-    return DropdownButtonFormField<String>(
-      decoration: InputDecoration(
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide.none),
-      ),
-      hint: const Text("Filter by Divisi"),
-      items: ['Semua Divisi', 'IT', 'Keuangan', 'SDM'].map((String value) {
-        return DropdownMenuItem<String>(value: value, child: Text(value));
-      }).toList(),
-      onChanged: (_) {},
-    );
-  }
+  // ─────────────── DESKTOP & MOBILE VIEWS (TABLE & CARD) ──────────────────
 
-  // ─────────────── DESKTOP: DataTable ──────────────────
-  Widget _buildDesktopTable(BuildContext context) {
+  Widget _buildDesktopTable(
+      BuildContext context,
+      List<QueryDocumentSnapshot> userDocs,
+      List<QueryDocumentSnapshot> divisiDocs) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -121,217 +210,176 @@ class ManageUserScreen extends StatelessWidget {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: MediaQuery.of(context).size.width - 60,
-          ),
+          constraints:
+              BoxConstraints(minWidth: MediaQuery.of(context).size.width - 60),
           child: DataTable(
-            headingRowColor:
-                MaterialStateProperty.all(const Color(0xFF0066B3)),
-            columnSpacing: 20,
-            horizontalMargin: 20,
+            headingRowColor: WidgetStateProperty.all(const Color(0xFF0066B3)),
             columns: const [
               DataColumn(
                   label: Text('Nama',
                       style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white))),
+                          fontWeight: FontWeight.bold, color: Colors.white))),
               DataColumn(
                   label: Text('No Telp/WA',
                       style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white))),
+                          fontWeight: FontWeight.bold, color: Colors.white))),
               DataColumn(
                   label: Text('Email',
                       style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white))),
+                          fontWeight: FontWeight.bold, color: Colors.white))),
               DataColumn(
                   label: Text('Role',
                       style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white))),
+                          fontWeight: FontWeight.bold, color: Colors.white))),
               DataColumn(
                   label: Text('Divisi',
                       style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white))),
+                          fontWeight: FontWeight.bold, color: Colors.white))),
               DataColumn(
                   label: Text('Detail',
                       style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white))),
+                          fontWeight: FontWeight.bold, color: Colors.white))),
               DataColumn(
                   label: Text('Aksi',
                       style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white))),
+                          fontWeight: FontWeight.bold, color: Colors.white))),
             ],
-            rows: [
-              _buildDataRow('Aan Setiawan', '0812345678', 'aan@mail.com',
-                  'user', 'IT', context),
-              _buildDataRow('Vox Purba', '0898765432', 'vox@mail.com',
-                  'admin', 'Admin', context),
-            ],
+            rows: userDocs.map((doc) {
+              var data = doc.data() as Map<String, dynamic>;
+              String namaDivisi =
+                  getNamaDivisi(data['idDivisi'] ?? '-', divisiDocs);
+
+              return DataRow(cells: [
+                DataCell(Text(data['nama'] ?? '-',
+                    style: const TextStyle(fontSize: 13))),
+                DataCell(Text(data['noTelpWA'] ?? '-',
+                    style: const TextStyle(fontSize: 13))),
+                DataCell(Text(data['email'] ?? '-',
+                    style: const TextStyle(fontSize: 13))),
+                DataCell(_buildRoleBadge(data['role'] ?? 'user')),
+                DataCell(
+                    Text(namaDivisi, style: const TextStyle(fontSize: 13))),
+                DataCell(TextButton(
+                  onPressed: () => widget.onNavigate('Detail User'),
+                  child: const Text("Lihat Detail",
+                      style: TextStyle(
+                          color: Colors.blue,
+                          decoration: TextDecoration.underline,
+                          fontSize: 13)),
+                )),
+                DataCell(Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                        icon: const Icon(Icons.edit,
+                            color: Colors.blue, size: 20),
+                        onPressed: () {}),
+                    IconButton(
+                      icon:
+                          const Icon(Icons.delete, color: Colors.red, size: 20),
+                      onPressed: () => FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(doc.id)
+                          .delete(),
+                    ),
+                  ],
+                )),
+              ]);
+            }).toList(),
           ),
         ),
       ),
     );
   }
 
-  DataRow _buildDataRow(String nama, String phone, String email,
-      String role, String divisi, BuildContext context) {
-    return DataRow(cells: [
-      DataCell(Text(nama, style: const TextStyle(fontSize: 13))),
-      DataCell(Text(phone, style: const TextStyle(fontSize: 13))),
-      DataCell(Text(email, style: const TextStyle(fontSize: 13))),
-      DataCell(Text(
-        role.toUpperCase(),
-        style: TextStyle(
-            color: role == 'admin' ? Colors.red : Colors.green,
-            fontWeight: FontWeight.bold,
-            fontSize: 13),
-      )),
-      DataCell(Text(divisi, style: const TextStyle(fontSize: 13))),
-      DataCell(TextButton(
-        onPressed: () => onNavigate('Detail User'),
-        child: const Text("Lihat Detail",
-            style: TextStyle(
-                color: Colors.blue,
-                decoration: TextDecoration.underline,
-                fontSize: 13)),
-      )),
-      DataCell(Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
-            tooltip: 'Edit',
-            visualDensity: VisualDensity.compact,
-            onPressed: () {},
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-            tooltip: 'Hapus',
-            visualDensity: VisualDensity.compact,
-            onPressed: () {},
-          ),
-        ],
-      )),
-    ]);
-  }
-
-  // ─────────────── MOBILE: Card List ───────────────────
-  Widget _buildMobileCardList(BuildContext context) {
-    final users = [
-      {
-        'nama': 'Aan Setiawan',
-        'phone': '0812345678',
-        'email': 'aan@mail.com',
-        'role': 'user',
-        'divisi': 'IT',
-      },
-      {
-        'nama': 'Vox Purba',
-        'phone': '0898765432',
-        'email': 'vox@mail.com',
-        'role': 'admin',
-        'divisi': 'Admin',
-      },
-    ];
-
+  Widget _buildMobileCardList(
+      BuildContext context,
+      List<QueryDocumentSnapshot> userDocs,
+      List<QueryDocumentSnapshot> divisiDocs) {
     return Column(
-      children: users.map((user) => _buildUserCard(user)).toList(),
+      children: userDocs.map((doc) {
+        var data = doc.data() as Map<String, dynamic>;
+        String namaDivisi = getNamaDivisi(data['idDivisi'] ?? '-', divisiDocs);
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 8)
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                      child: Text(data['nama'] ?? '-',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 15))),
+                  _buildRoleBadge(data['role'] ?? 'user'),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _buildInfoRow(Icons.phone, data['noTelpWA'] ?? '-'),
+              const SizedBox(height: 4),
+              _buildInfoRow(Icons.email, data['email'] ?? '-'),
+              const SizedBox(height: 4),
+              _buildInfoRow(Icons.business, namaDivisi),
+              const Divider(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  _actionBtn(Icons.visibility, "Detail", Colors.blue,
+                      () => widget.onNavigate('Detail User')),
+                  _actionBtn(Icons.edit, "Edit", Colors.blue, () {}),
+                  _actionBtn(
+                      Icons.delete,
+                      "Hapus",
+                      Colors.red,
+                      () => FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(doc.id)
+                          .delete()),
+                ],
+              ),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
 
-  Widget _buildUserCard(Map<String, String> user) {
-    final isAdmin = user['role'] == 'admin';
+  Widget _buildRoleBadge(String role) {
+    bool isAdmin = role.toLowerCase() == 'admin';
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 8)
-        ],
+        color: isAdmin
+            ? Colors.red.withOpacity(0.1)
+            : Colors.green.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Baris atas: Nama + Badge Role
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(user['nama']!,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 15)),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isAdmin
-                      ? Colors.red.withOpacity(0.1)
-                      : Colors.green.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  user['role']!.toUpperCase(),
-                  style: TextStyle(
-                      color: isAdmin ? Colors.red : Colors.green,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 11),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
+      child: Text(role.toUpperCase(),
+          style: TextStyle(
+              color: isAdmin ? Colors.red : Colors.green,
+              fontWeight: FontWeight.bold,
+              fontSize: 11)),
+    );
+  }
 
-          // Info
-          _buildInfoRow(Icons.phone, user['phone']!),
-          const SizedBox(height: 4),
-          _buildInfoRow(Icons.email, user['email']!),
-          const SizedBox(height: 4),
-          _buildInfoRow(Icons.business, user['divisi']!),
-
-          const Divider(height: 20),
-
-          // Aksi
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton.icon(
-                onPressed: () => onNavigate('Detail User'),
-                icon: const Icon(Icons.visibility, size: 16),
-                label: const Text("Detail", style: TextStyle(fontSize: 13)),
-                style: TextButton.styleFrom(
-                    foregroundColor: Colors.blue,
-                    visualDensity: VisualDensity.compact),
-              ),
-              const SizedBox(width: 8),
-              TextButton.icon(
-                onPressed: () {},
-                icon: const Icon(Icons.edit, size: 16),
-                label: const Text("Edit", style: TextStyle(fontSize: 13)),
-                style: TextButton.styleFrom(
-                    foregroundColor: Colors.blue,
-                    visualDensity: VisualDensity.compact),
-              ),
-              const SizedBox(width: 8),
-              TextButton.icon(
-                onPressed: () {},
-                icon: const Icon(Icons.delete, size: 16),
-                label: const Text("Hapus", style: TextStyle(fontSize: 13)),
-                style: TextButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    visualDensity: VisualDensity.compact),
-              ),
-            ],
-          ),
-        ],
-      ),
+  Widget _actionBtn(
+      IconData icon, String label, Color color, VoidCallback onTap) {
+    return TextButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: 16),
+      label: Text(label, style: const TextStyle(fontSize: 13)),
+      style: TextButton.styleFrom(
+          foregroundColor: color, visualDensity: VisualDensity.compact),
     );
   }
 
@@ -341,10 +389,9 @@ class ManageUserScreen extends StatelessWidget {
         Icon(icon, size: 14, color: Colors.grey[500]),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(text,
-              style: TextStyle(fontSize: 13, color: Colors.grey[700]),
-              overflow: TextOverflow.ellipsis),
-        ),
+            child: Text(text,
+                style: TextStyle(fontSize: 13, color: Colors.grey[700]),
+                overflow: TextOverflow.ellipsis)),
       ],
     );
   }

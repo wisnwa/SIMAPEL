@@ -1,94 +1,97 @@
 import 'package:flutter/material.dart';
 
 class ProfileAdminScreen extends StatelessWidget {
-  const ProfileAdminScreen(
-      {Key? key, required void Function(String route) onNavigate})
-      : super(key: key);
+  final Map<String, dynamic>? userData;
+
+  const ProfileAdminScreen({Key? key, this.userData}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
+    if (userData == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6FA),
+      backgroundColor: Colors.transparent, // Agar menyatu dengan layout utama
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              "Profil Admin",
-              style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0066B3)),
-            ),
-            const SizedBox(height: 20),
-            Center(
-              child: Card(
-                elevation: 4,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15)),
-                child: Container(
-                  width: 500,
-                  padding: const EdgeInsets.all(32),
-                  child: Column(
-                    children: [
-                      const CircleAvatar(
-                        radius: 60,
-                        backgroundImage:
-                            NetworkImage("https://ui-avatars.com/api/?name=User&size=150"),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Card(
+              elevation: 4,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 50,
+                      backgroundColor: const Color(0xFF0066B3),
+                      child: Text(
+                        userData!['nama']?[0].toUpperCase() ?? "?",
+                        style:
+                            const TextStyle(fontSize: 32, color: Colors.white),
                       ),
-                      const SizedBox(height: 20),
-                      const Text(
-                        "Narendra Vox Wiguna",
-                        style: TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.bold),
-                      ),
-
-                      const Divider(height: 40),
-                      _buildInfoRow(
-                          Icons.email, "Email", "narendra.vox@pelindo.co.id"),
-                      _buildInfoRow(
-                          Icons.phone, "Telepon", "+62 812-3456-7890"),
-                      _buildInfoRow(Icons.location_city, "Unit Kerja", "Admin"),
-                      const SizedBox(height: 30),
-
-                      // Tombol Logout di sini
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () {
-                            // Navigasi balik ke Landing Page / Login
-                            Navigator.pushReplacementNamed(context, '/');
-                          },
-                          icon: const Icon(Icons.logout, color: Colors.white),
-                          label: const Text("Logout"),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.redAccent,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 15),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      userData!['nama'] ?? "Admin",
+                      style: const TextStyle(
+                          fontSize: 22, fontWeight: FontWeight.bold),
+                    ),
+                    const Text("Administrator System",
+                        style: TextStyle(color: Colors.grey)),
+                    const Divider(height: 40),
+                    _buildDetailRow(Icons.email_outlined, "Email Address",
+                        userData!['email'] ?? "-"),
+                    _buildDetailRow(Icons.phone_android_outlined,
+                        "Nomor Telepon / WA", userData!['noTelpWA'] ?? "-"),
+                    _buildDetailRow(Icons.verified_user_outlined, "Role Akun",
+                        userData!['role'] ?? "Admin"),
+                    _buildDetailRow(Icons.lock_clock_outlined, "Keamanan",
+                        "Password Terenkripsi"),
+                    const SizedBox(height: 32),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () =>
+                            Navigator.pushReplacementNamed(context, '/login'),
+                        icon: const Icon(Icons.logout),
+                        label: const Text("Keluar dari Sistem"),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.redAccent,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildInfoRow(IconData icon, String label, String value) {
+  Widget _buildDetailRow(IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         children: [
-          Icon(icon, color: Colors.blue, size: 20),
-          const SizedBox(width: 15),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+                color: Colors.blue.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8)),
+            child: Icon(icon, color: const Color(0xFF0066B3), size: 20),
+          ),
+          const SizedBox(width: 16),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -96,9 +99,9 @@ class ProfileAdminScreen extends StatelessWidget {
                   style: const TextStyle(fontSize: 12, color: Colors.grey)),
               Text(value,
                   style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w500)),
+                      fontSize: 14, fontWeight: FontWeight.w600)),
             ],
-          )
+          ),
         ],
       ),
     );

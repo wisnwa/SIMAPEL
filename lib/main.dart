@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+
+// Import Layout & Screens
 import 'admin_main_layout.dart';
 import 'login_screen.dart';
 import 'submission.dart';
 import 'tracking_pengajuan_screens.dart';
 import 'landing_page.dart';
-import 'hasil_tracking_screens.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,18 +28,30 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0077B6)),
         useMaterial3: true,
-        fontFamily: 'Poppins', // Opsional: jika Anda menggunakan font kustom
+        fontFamily: 'Poppins',
       ),
-      // Halaman pertama yang muncul saat web dibuka
+      // Halaman pertama
       initialRoute: '/',
 
-      // Mendaftarkan rute navigasi
+      // Rute Statis (Tanpa Parameter)
       routes: {
-        '/': (context) => LandingPage(),
-        '/admin_dashboard': (context) => const AdminMainLayout(),
+        '/': (context) => const LandingPage(),
         '/form_pengajuan': (context) => const FormPengajuanMagang(),
         '/tracking': (context) => const TrackingPengajuanScreen(),
         '/login': (context) => const LoginScreen(),
+      },
+
+      // Rute Dinamis (Untuk menangani data Login ke Dashboard)
+      onGenerateRoute: (settings) {
+        if (settings.name == '/admin_dashboard') {
+          // Mengambil email yang dikirim dari LoginScreen
+          final email = settings.arguments as String? ?? '';
+
+          return MaterialPageRoute(
+            builder: (context) => AdminMainLayout(adminEmail: email),
+          );
+        }
+        return null;
       },
     );
   }
