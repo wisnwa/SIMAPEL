@@ -34,8 +34,8 @@ class HasilTrackingScreen extends StatelessWidget {
             Expanded(
               child: Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 24, vertical: 32),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
                   child: _buildTrackingCard(context),
                 ),
               ),
@@ -69,7 +69,8 @@ class HasilTrackingScreen extends StatelessWidget {
                   height: 28,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFF0077B6), width: 2.5),
+                    border:
+                        Border.all(color: const Color(0xFF0077B6), width: 2.5),
                   ),
                   child: const Center(
                     child: Text('P',
@@ -112,8 +113,10 @@ class HasilTrackingScreen extends StatelessWidget {
                 backgroundColor: const Color(0xFF0077B6),
                 foregroundColor: Colors.white,
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
               child: const Text('Menu Utama',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
@@ -146,7 +149,10 @@ class HasilTrackingScreen extends StatelessWidget {
         children: [
           const Text(
             'Pengajuan Magang',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF1E2B3C)),
+            style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF1E2B3C)),
           ),
           const SizedBox(height: 16),
           LayoutBuilder(builder: (context, constraints) {
@@ -204,7 +210,9 @@ class HasilTrackingScreen extends StatelessWidget {
       text: TextSpan(
         style: const TextStyle(fontSize: 13.5, color: Color(0xFF1E2B3C)),
         children: [
-          TextSpan(text: '$label : ', style: const TextStyle(fontWeight: FontWeight.w600)),
+          TextSpan(
+              text: '$label : ',
+              style: const TextStyle(fontWeight: FontWeight.w600)),
           TextSpan(text: value),
         ],
       ),

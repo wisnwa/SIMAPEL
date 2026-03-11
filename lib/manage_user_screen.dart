@@ -2,7 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 class ManageUserScreen extends StatefulWidget {
-  final Function(String) onNavigate;
+  // Update: Mendukung parameter opsional id untuk navigasi
+  final Function(String, {String? id}) onNavigate;
   const ManageUserScreen({Key? key, required this.onNavigate})
       : super(key: key);
 
@@ -16,7 +17,7 @@ class _ManageUserScreenState extends State<ManageUserScreen> {
 
   // Helper untuk mendapatkan Nama Divisi berdasarkan ID
   String getNamaDivisi(String id, List<QueryDocumentSnapshot> divisiDocs) {
-    if (id == '-' || id.isEmpty) return 'Tanpa Divisi';
+    if (id == '-' || id.isEmpty) return '-';
     try {
       final doc = divisiDocs.firstWhere(
         (d) => (d.data() as Map<String, dynamic>)['idDivisi'] == id,
@@ -34,7 +35,6 @@ class _ManageUserScreenState extends State<ManageUserScreen> {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance.collection('divisi').snapshots(),
       builder: (context, divisiSnapshot) {
-        // Ambil data divisi dari Firestore
         final divisiDocs = divisiSnapshot.data?.docs ?? [];
 
         return ListView(
@@ -83,7 +83,6 @@ class _ManageUserScreenState extends State<ManageUserScreen> {
                       .toLowerCase()
                       .contains(searchQuery.toLowerCase());
 
-                  // Filter berdasarkan ID Divisi (div_001, dsb) atau 'Semua Divisi'
                   bool matchDivisi = (selectedDivisi == 'Semua Divisi' ||
                       data['idDivisi'] == selectedDivisi);
 
@@ -101,13 +100,10 @@ class _ManageUserScreenState extends State<ManageUserScreen> {
     );
   }
 
-  // ─────────────── DROPDOWN DENGAN VALIDASI DUPLIKAT ──────────────────────
+  // ─────────────── DROPDOWN ──────────────────────
 
   Widget _buildDivisiDropdown(List<QueryDocumentSnapshot> divisiDocs) {
-    // 1. Gunakan Set untuk melacak ID unik agar tidak ada duplikat di items
     Set<String> uniqueIds = {'Semua Divisi'};
-
-    // 2. Inisialisasi item dropdown
     List<DropdownMenuItem<String>> items = [
       const DropdownMenuItem(value: 'Semua Divisi', child: Text('Semua Divisi'))
     ];
@@ -117,18 +113,15 @@ class _ManageUserScreenState extends State<ManageUserScreen> {
       String? id = data['idDivisi'];
       String? nama = data['namaDivisi'];
 
-      // 3. Hanya tambahkan jika ID valid dan belum ada di Set
       if (id != null && id.isNotEmpty && !uniqueIds.contains(id)) {
         items.add(DropdownMenuItem(
           value: id,
           child: Text(nama ?? "Tanpa Nama"),
         ));
-        uniqueIds.add(id); // Tandai ID ini sudah terdaftar
+        uniqueIds.add(id);
       }
     }
 
-    // 4. VALIDASI: Jika selectedDivisi tidak ada di daftar unik, reset ke 'Semua Divisi'
-    // Ini krusial untuk mencegah "Assertion failed"
     String safeValue =
         uniqueIds.contains(selectedDivisi) ? selectedDivisi! : 'Semua Divisi';
 
@@ -191,7 +184,7 @@ class _ManageUserScreenState extends State<ManageUserScreen> {
     );
   }
 
-  // ─────────────── DESKTOP & MOBILE VIEWS (TABLE & CARD) ──────────────────
+  // ─────────────── DESKTOP TABLE ──────────────────
 
   Widget _buildDesktopTable(
       BuildContext context,
@@ -260,7 +253,8 @@ class _ManageUserScreenState extends State<ManageUserScreen> {
                 DataCell(
                     Text(namaDivisi, style: const TextStyle(fontSize: 13))),
                 DataCell(TextButton(
-                  onPressed: () => widget.onNavigate('Detail User'),
+                  // FIX: Mengirim Document ID ke navigasi
+                  onPressed: () => widget.onNavigate('Detail User', id: doc.id),
                   child: const Text("Lihat Detail",
                       style: TextStyle(
                           color: Colors.blue,
@@ -291,6 +285,8 @@ class _ManageUserScreenState extends State<ManageUserScreen> {
       ),
     );
   }
+
+  // ─────────────── MOBILE CARD LIST ──────────────────
 
   Widget _buildMobileCardList(
       BuildContext context,
@@ -334,8 +330,12 @@ class _ManageUserScreenState extends State<ManageUserScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  _actionBtn(Icons.visibility, "Detail", Colors.blue,
-                      () => widget.onNavigate('Detail User')),
+                  _actionBtn(
+                      Icons.visibility,
+                      "Detail",
+                      Colors.blue,
+                      () => widget.onNavigate('Detail User',
+                          id: doc.id)), // FIX: Mengirim Document ID
                   _actionBtn(Icons.edit, "Edit", Colors.blue, () {}),
                   _actionBtn(
                       Icons.delete,

@@ -9,31 +9,46 @@ enum TipeAgenda { meeting, tugas, acara, pengumuman, lainnya }
 extension TipeAgendaExt on TipeAgenda {
   String get label {
     switch (this) {
-      case TipeAgenda.meeting:      return 'Meeting';
-      case TipeAgenda.tugas:        return 'Tugas';
-      case TipeAgenda.acara:        return 'Acara';
-      case TipeAgenda.pengumuman:   return 'Pengumuman';
-      case TipeAgenda.lainnya:      return 'Lainnya';
+      case TipeAgenda.meeting:
+        return 'Meeting';
+      case TipeAgenda.tugas:
+        return 'Tugas';
+      case TipeAgenda.acara:
+        return 'Acara';
+      case TipeAgenda.pengumuman:
+        return 'Pengumuman';
+      case TipeAgenda.lainnya:
+        return 'Lainnya';
     }
   }
 
   Color get color {
     switch (this) {
-      case TipeAgenda.meeting:      return const Color(0xFF4285F4);
-      case TipeAgenda.tugas:        return const Color(0xFFF4B400);
-      case TipeAgenda.acara:        return const Color(0xFF0F9D58);
-      case TipeAgenda.pengumuman:   return const Color(0xFFDB4437);
-      case TipeAgenda.lainnya:      return const Color(0xFF9B59B6);
+      case TipeAgenda.meeting:
+        return const Color(0xFF4285F4);
+      case TipeAgenda.tugas:
+        return const Color(0xFFF4B400);
+      case TipeAgenda.acara:
+        return const Color(0xFF0F9D58);
+      case TipeAgenda.pengumuman:
+        return const Color(0xFFDB4437);
+      case TipeAgenda.lainnya:
+        return const Color(0xFF9B59B6);
     }
   }
 
   IconData get icon {
     switch (this) {
-      case TipeAgenda.meeting:      return Icons.groups;
-      case TipeAgenda.tugas:        return Icons.task_alt;
-      case TipeAgenda.acara:        return Icons.celebration;
-      case TipeAgenda.pengumuman:   return Icons.campaign;
-      case TipeAgenda.lainnya:      return Icons.event_note;
+      case TipeAgenda.meeting:
+        return Icons.groups;
+      case TipeAgenda.tugas:
+        return Icons.task_alt;
+      case TipeAgenda.acara:
+        return Icons.celebration;
+      case TipeAgenda.pengumuman:
+        return Icons.campaign;
+      case TipeAgenda.lainnya:
+        return Icons.event_note;
     }
   }
 }
@@ -43,7 +58,7 @@ class AgendaItem {
   String judul;
   String? deskripsi;
   DateTime tanggal;
-  String jam;         // format "HH:mm"
+  String jam; // format "HH:mm"
   String? jamSelesai; // format "HH:mm" — opsional
   TipeAgenda tipe;
   bool aktif;
@@ -156,18 +171,36 @@ class _AgendaScreenState extends State<AgendaScreen>
   ];
 
   // ── Warna tema ───────────────────────────────────────────────────────────
-  static const Color primaryBlue  = Color(0xFF0066B3);
-  static const Color lightBlue    = Color(0xFFE8F4FD);
-  static const Color bgGrey       = Color(0xFFF5F6FA);
-  static const Color borderColor  = Color(0xFFDDE3EE);
-  static const Color textDark     = Color(0xFF1E2B3C);
-  static const Color textGrey     = Color(0xFF6B7A8D);
+  static const Color primaryBlue = Color(0xFF0066B3);
+  static const Color lightBlue = Color(0xFFE8F4FD);
+  static const Color bgGrey = Color(0xFFF5F6FA);
+  static const Color borderColor = Color(0xFFDDE3EE);
+  static const Color textDark = Color(0xFF1E2B3C);
+  static const Color textGrey = Color(0xFF6B7A8D);
 
   // ── Nama hari & bulan (Indonesia) ────────────────────────────────────────
-  static const List<String> _namaHari  = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  static const List<String> _namaHari = [
+    'Sen',
+    'Sel',
+    'Rab',
+    'Kam',
+    'Jum',
+    'Sab',
+    'Min'
+  ];
   static const List<String> _namaBulan = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
   ];
 
   bool get _isMobile => MediaQuery.of(context).size.width < 600;
@@ -177,7 +210,8 @@ class _AgendaScreenState extends State<AgendaScreen>
     super.initState();
     _focusDate = DateTime.now();
     _tabController = TabController(length: 2, vsync: this);
-    _tabController.addListener(() => setState(() => _viewMode = _tabController.index));
+    _tabController
+        .addListener(() => setState(() => _viewMode = _tabController.index));
   }
 
   @override
@@ -201,16 +235,16 @@ class _AgendaScreenState extends State<AgendaScreen>
 
   /// Semua hari dalam bulan [date]
   List<DateTime?> _monthCells(DateTime date) {
-  final first = DateTime(date.year, date.month, 1);
-  final last  = DateTime(date.year, date.month + 1, 0);
-  final List<DateTime?> cells = [
-    // padding null untuk hari sebelum tanggal 1
-    for (int i = 0; i < first.weekday - 1; i++) null,
-    // semua tanggal dalam bulan
-    for (int d = 1; d <= last.day; d++) DateTime(date.year, date.month, d),
-  ];
-  return cells;
-}
+    final first = DateTime(date.year, date.month, 1);
+    final last = DateTime(date.year, date.month + 1, 0);
+    final List<DateTime?> cells = [
+      // padding null untuk hari sebelum tanggal 1
+      for (int i = 0; i < first.weekday - 1; i++) null,
+      // semua tanggal dalam bulan
+      for (int d = 1; d <= last.day; d++) DateTime(date.year, date.month, d),
+    ];
+    return cells;
+  }
 
   /// Agenda untuk tanggal tertentu (sudah difilter tipe)
   List<AgendaItem> _agendaForDay(DateTime date) {
@@ -286,7 +320,8 @@ class _AgendaScreenState extends State<AgendaScreen>
     return Container(
       width: double.infinity,
       color: Colors.white,
-      padding: EdgeInsets.fromLTRB(_isMobile ? 16 : 28, 16, _isMobile ? 16 : 28, 14),
+      padding:
+          EdgeInsets.fromLTRB(_isMobile ? 16 : 28, 16, _isMobile ? 16 : 28, 14),
       child: _isMobile
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -294,17 +329,25 @@ class _AgendaScreenState extends State<AgendaScreen>
                 Row(children: [
                   Container(
                     padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: lightBlue, borderRadius: BorderRadius.circular(10)),
-                    child: const Icon(Icons.calendar_month, color: primaryBlue, size: 20),
+                    decoration: BoxDecoration(
+                        color: lightBlue,
+                        borderRadius: BorderRadius.circular(10)),
+                    child: const Icon(Icons.calendar_month,
+                        color: primaryBlue, size: 20),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Manajemen Agenda',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: textDark)),
-                      Text('Pengaturan > Agenda',
-                          style: TextStyle(fontSize: 11, color: textGrey)),
-                    ]),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Manajemen Agenda',
+                              style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: textDark)),
+                          Text('Pengaturan > Agenda',
+                              style: TextStyle(fontSize: 11, color: textGrey)),
+                        ]),
                   ),
                   _buildTotalBadge(),
                 ]),
@@ -315,17 +358,24 @@ class _AgendaScreenState extends State<AgendaScreen>
           : Row(children: [
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: lightBlue, borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.calendar_month, color: primaryBlue, size: 24),
+                decoration: BoxDecoration(
+                    color: lightBlue, borderRadius: BorderRadius.circular(10)),
+                child: const Icon(Icons.calendar_month,
+                    color: primaryBlue, size: 24),
               ),
               const SizedBox(width: 14),
-              const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Manajemen Agenda',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: textDark)),
-                SizedBox(height: 2),
-                Text('Pengaturan > Agenda',
-                    style: TextStyle(fontSize: 12, color: textGrey)),
-              ]),
+              const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Manajemen Agenda',
+                        style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: textDark)),
+                    SizedBox(height: 2),
+                    Text('Pengaturan > Agenda',
+                        style: TextStyle(fontSize: 12, color: textGrey)),
+                  ]),
               const Spacer(),
               _buildNavRow(rangeLabel),
               const SizedBox(width: 16),
@@ -350,7 +400,10 @@ class _AgendaScreenState extends State<AgendaScreen>
               border: Border.all(color: const Color(0xFFBFDBFE)),
             ),
             child: Text(rangeLabel,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: primaryBlue)),
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: primaryBlue)),
           ),
         ),
         const SizedBox(width: 4),
@@ -365,8 +418,11 @@ class _AgendaScreenState extends State<AgendaScreen>
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          width: 34, height: 34,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: borderColor)),
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: borderColor)),
           child: Icon(icon, size: 20, color: textDark),
         ),
       );
@@ -378,9 +434,11 @@ class _AgendaScreenState extends State<AgendaScreen>
           side: const BorderSide(color: primaryBlue),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
-        child: const Text('Hari Ini', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        child: const Text('Hari Ini',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
       );
 
   Widget _buildTotalBadge() {
@@ -388,13 +446,16 @@ class _AgendaScreenState extends State<AgendaScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: lightBlue, borderRadius: BorderRadius.circular(20),
+        color: lightBlue,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: const Color(0xFFBFDBFE)),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         const Icon(Icons.event_note, size: 14, color: primaryBlue),
         const SizedBox(width: 6),
-        Text('$total Agenda', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: primaryBlue)),
+        Text('$total Agenda',
+            style: const TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w600, color: primaryBlue)),
       ]),
     );
   }
@@ -412,11 +473,15 @@ class _AgendaScreenState extends State<AgendaScreen>
               unselectedLabelColor: textGrey,
               indicatorColor: primaryBlue,
               indicatorWeight: 3,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w400, fontSize: 14),
+              labelStyle:
+                  const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              unselectedLabelStyle:
+                  const TextStyle(fontWeight: FontWeight.w400, fontSize: 14),
               tabs: const [
                 Tab(icon: Icon(Icons.view_week, size: 16), text: 'Mingguan'),
-                Tab(icon: Icon(Icons.calendar_view_month, size: 16), text: 'Bulanan'),
+                Tab(
+                    icon: Icon(Icons.calendar_view_month, size: 16),
+                    text: 'Bulanan'),
               ],
             ),
           ),
@@ -448,16 +513,25 @@ class _AgendaScreenState extends State<AgendaScreen>
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: _filterTipe != null ? _filterTipe!.color.withOpacity(0.1) : lightBlue,
+          color: _filterTipe != null
+              ? _filterTipe!.color.withOpacity(0.1)
+              : lightBlue,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: _filterTipe != null ? _filterTipe!.color.withOpacity(0.4) : const Color(0xFFBFDBFE)),
+          border: Border.all(
+              color: _filterTipe != null
+                  ? _filterTipe!.color.withOpacity(0.4)
+                  : const Color(0xFFBFDBFE)),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.filter_list, size: 14, color: _filterTipe?.color ?? primaryBlue),
+          Icon(Icons.filter_list,
+              size: 14, color: _filterTipe?.color ?? primaryBlue),
           const SizedBox(width: 4),
           Text(
             _filterTipe?.label ?? 'Filter',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _filterTipe?.color ?? primaryBlue),
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: _filterTipe?.color ?? primaryBlue),
           ),
         ]),
       ),
@@ -498,11 +572,17 @@ class _AgendaScreenState extends State<AgendaScreen>
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: borderColor),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 2))],
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 2))
+        ],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Ringkasan Minggu Ini',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textDark)),
+            style: TextStyle(
+                fontSize: 14, fontWeight: FontWeight.w700, color: textDark)),
         const SizedBox(height: 12),
         Wrap(
           spacing: 10,
@@ -520,7 +600,10 @@ class _AgendaScreenState extends State<AgendaScreen>
                 Icon(t.icon, size: 13, color: t.color),
                 const SizedBox(width: 5),
                 Text('${t.label}: $count',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: t.color)),
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: t.color)),
               ]),
             );
           }).toList(),
@@ -536,7 +619,9 @@ class _AgendaScreenState extends State<AgendaScreen>
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: borderColor),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10)],
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10)
+        ],
       ),
       child: Column(children: [
         // Header hari
@@ -552,22 +637,29 @@ class _AgendaScreenState extends State<AgendaScreen>
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   decoration: today
-                      ? BoxDecoration(color: Colors.white.withOpacity(0.15), borderRadius: BorderRadius.circular(0))
+                      ? BoxDecoration(
+                          color: Colors.white.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(0))
                       : null,
                   child: Column(children: [
                     Text(_namaHari[d.weekday - 1],
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                             color: today ? Colors.white : Colors.white70)),
                     const SizedBox(height: 4),
                     Container(
-                      width: 30, height: 30,
+                      width: 30,
+                      height: 30,
                       decoration: BoxDecoration(
                         color: today ? Colors.white : Colors.transparent,
                         shape: BoxShape.circle,
                       ),
                       child: Center(
                         child: Text('${d.day}',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700,
+                            style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
                                 color: today ? primaryBlue : Colors.white)),
                       ),
                     ),
@@ -591,7 +683,9 @@ class _AgendaScreenState extends State<AgendaScreen>
                 child: Container(
                   decoration: BoxDecoration(
                     border: Border(
-                      right: isLast ? BorderSide.none : const BorderSide(color: borderColor, width: 1),
+                      right: isLast
+                          ? BorderSide.none
+                          : const BorderSide(color: borderColor, width: 1),
                     ),
                   ),
                   padding: const EdgeInsets.all(8),
@@ -608,9 +702,11 @@ class _AgendaScreenState extends State<AgendaScreen>
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: borderColor, style: BorderStyle.solid),
+                            border: Border.all(
+                                color: borderColor, style: BorderStyle.solid),
                           ),
-                          child: const Icon(Icons.add, size: 14, color: textGrey),
+                          child:
+                              const Icon(Icons.add, size: 14, color: textGrey),
                         ),
                       ),
                     ],
@@ -635,35 +731,47 @@ class _AgendaScreenState extends State<AgendaScreen>
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: today ? primaryBlue.withOpacity(0.4) : borderColor, width: today ? 1.5 : 1),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 6)],
+            border: Border.all(
+                color: today ? primaryBlue.withOpacity(0.4) : borderColor,
+                width: today ? 1.5 : 1),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 6)
+            ],
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             // Header hari
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: today ? lightBlue : const Color(0xFFF8F9FA),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(12)),
               ),
               child: Row(children: [
                 Container(
-                  width: 36, height: 36,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
                     color: today ? primaryBlue : Colors.transparent,
                     shape: BoxShape.circle,
-                    border: Border.all(color: today ? primaryBlue : borderColor),
+                    border:
+                        Border.all(color: today ? primaryBlue : borderColor),
                   ),
                   child: Center(
                     child: Text('${d.day}',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
                             color: today ? Colors.white : textDark)),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(_namaHari[d.weekday - 1],
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
                           color: today ? primaryBlue : textDark)),
                   Text('${_namaBulan[d.month - 1]} ${d.year}',
                       style: const TextStyle(fontSize: 11, color: textGrey)),
@@ -677,7 +785,9 @@ class _AgendaScreenState extends State<AgendaScreen>
                   borderRadius: BorderRadius.circular(6),
                   child: Container(
                     padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(color: lightBlue, borderRadius: BorderRadius.circular(6)),
+                    decoration: BoxDecoration(
+                        color: lightBlue,
+                        borderRadius: BorderRadius.circular(6)),
                     child: const Icon(Icons.add, size: 16, color: primaryBlue),
                   ),
                 ),
@@ -690,13 +800,17 @@ class _AgendaScreenState extends State<AgendaScreen>
                 child: Row(children: const [
                   Icon(Icons.event_available, size: 14, color: textGrey),
                   SizedBox(width: 6),
-                  Text('Tidak ada agenda', style: TextStyle(fontSize: 12, color: textGrey)),
+                  Text('Tidak ada agenda',
+                      style: TextStyle(fontSize: 12, color: textGrey)),
                 ]),
               )
             else
               Padding(
                 padding: const EdgeInsets.all(8),
-                child: Column(children: items.map((item) => _buildAgendaChipMobile(item)).toList()),
+                child: Column(
+                    children: items
+                        .map((item) => _buildAgendaChipMobile(item))
+                        .toList()),
               ),
           ]),
         );
@@ -728,7 +842,9 @@ class _AgendaScreenState extends State<AgendaScreen>
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: borderColor),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10)],
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10)
+        ],
       ),
       child: Column(children: [
         // Header nama hari
@@ -738,13 +854,19 @@ class _AgendaScreenState extends State<AgendaScreen>
             borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
           ),
           child: Row(
-            children: _namaHari.map((h) => Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(h, textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
-              ),
-            )).toList(),
+            children: _namaHari
+                .map((h) => Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(h,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white)),
+                      ),
+                    ))
+                .toList(),
           ),
         ),
         // Grid
@@ -769,44 +891,58 @@ class _AgendaScreenState extends State<AgendaScreen>
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: const BorderSide(color: borderColor, width: 0.5),
-                    right: i % 7 != 6 ? const BorderSide(color: borderColor, width: 0.5) : BorderSide.none,
+                    right: i % 7 != 6
+                        ? const BorderSide(color: borderColor, width: 0.5)
+                        : BorderSide.none,
                   ),
                   color: today ? lightBlue : Colors.transparent,
                 ),
                 padding: const EdgeInsets.all(4),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Center(
-                    child: Container(
-                      width: 24, height: 24,
-                      decoration: BoxDecoration(
-                        color: today ? primaryBlue : Colors.transparent,
-                        shape: BoxShape.circle,
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: today ? primaryBlue : Colors.transparent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(
+                            child: Text('${d.day}',
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: today ? Colors.white : textDark)),
+                          ),
+                        ),
                       ),
-                      child: Center(
-                        child: Text('${d.day}',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600,
-                                color: today ? Colors.white : textDark)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  ...items.take(maxShow).map((item) => Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(bottom: 2),
-                    padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: item.tipe.color.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(3),
-                      border: Border(left: BorderSide(color: item.tipe.color, width: 2)),
-                    ),
-                    child: Text(item.judul,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 8, color: item.tipe.color, fontWeight: FontWeight.w600)),
-                  )),
-                  if (items.length > maxShow)
-                    Text('+${items.length - maxShow}',
-                        style: const TextStyle(fontSize: 8, color: textGrey)),
-                ]),
+                      const SizedBox(height: 2),
+                      ...items.take(maxShow).map((item) => Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 3, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: item.tipe.color.withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(3),
+                              border: Border(
+                                  left: BorderSide(
+                                      color: item.tipe.color, width: 2)),
+                            ),
+                            child: Text(item.judul,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 8,
+                                    color: item.tipe.color,
+                                    fontWeight: FontWeight.w600)),
+                          )),
+                      if (items.length > maxShow)
+                        Text('+${items.length - maxShow}',
+                            style:
+                                const TextStyle(fontSize: 8, color: textGrey)),
+                    ]),
               ),
             );
           },
@@ -819,29 +955,36 @@ class _AgendaScreenState extends State<AgendaScreen>
   Widget _buildMonthlyAgendaList() {
     // Kumpulkan semua agenda bulan ini
     final first = DateTime(_focusDate.year, _focusDate.month, 1);
-    final last  = DateTime(_focusDate.year, _focusDate.month + 1, 0);
+    final last = DateTime(_focusDate.year, _focusDate.month + 1, 0);
     final items = _agendaList.where((a) {
-      final inMonth = a.tanggal.year == first.year && a.tanggal.month == first.month;
-      final tipeOk  = _filterTipe == null || a.tipe == _filterTipe;
+      final inMonth =
+          a.tanggal.year == first.year && a.tanggal.month == first.month;
+      final tipeOk = _filterTipe == null || a.tipe == _filterTipe;
       return inMonth && tipeOk;
-    }).toList()..sort((a, b) => a.tanggal.compareTo(b.tanggal));
+    }).toList()
+      ..sort((a, b) => a.tanggal.compareTo(b.tanggal));
 
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: borderColor),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10)],
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10)
+        ],
       ),
       padding: const EdgeInsets.all(20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Icon(Icons.list_alt, color: primaryBlue, size: 18),
           const SizedBox(width: 8),
-          Text('Semua Agenda — ${_namaBulan[_focusDate.month - 1]} ${_focusDate.year}',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: textDark)),
+          Text(
+              'Semua Agenda — ${_namaBulan[_focusDate.month - 1]} ${_focusDate.year}',
+              style: const TextStyle(
+                  fontSize: 15, fontWeight: FontWeight.w700, color: textDark)),
           const Spacer(),
-          Text('${items.length} item', style: const TextStyle(fontSize: 12, color: textGrey)),
+          Text('${items.length} item',
+              style: const TextStyle(fontSize: 12, color: textGrey)),
         ]),
         const Divider(height: 20),
         if (items.isEmpty)
@@ -851,7 +994,8 @@ class _AgendaScreenState extends State<AgendaScreen>
               child: Column(children: [
                 Icon(Icons.event_busy, size: 40, color: textGrey),
                 SizedBox(height: 10),
-                Text('Tidak ada agenda bulan ini', style: TextStyle(color: textGrey, fontSize: 13)),
+                Text('Tidak ada agenda bulan ini',
+                    style: TextStyle(color: textGrey, fontSize: 13)),
               ]),
             ),
           )
@@ -879,10 +1023,14 @@ class _AgendaScreenState extends State<AgendaScreen>
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(item.jam,
-              style: TextStyle(fontSize: 9, color: item.tipe.color, fontWeight: FontWeight.bold)),
+              style: TextStyle(
+                  fontSize: 9,
+                  color: item.tipe.color,
+                  fontWeight: FontWeight.bold)),
           const SizedBox(height: 1),
           Text(item.judul,
-              maxLines: 2, overflow: TextOverflow.ellipsis,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 10, color: textDark)),
         ]),
       ),
@@ -904,12 +1052,19 @@ class _AgendaScreenState extends State<AgendaScreen>
         child: Row(children: [
           Icon(item.tipe.icon, size: 14, color: item.tipe.color),
           const SizedBox(width: 8),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(item.judul,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textDark)),
-            Text('${item.jam}${item.jamSelesai != null ? " – ${item.jamSelesai}" : ""} · ${item.tipe.label}',
-                style: TextStyle(fontSize: 11, color: item.tipe.color)),
-          ])),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text(item.judul,
+                    style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: textDark)),
+                Text(
+                    '${item.jam}${item.jamSelesai != null ? " – ${item.jamSelesai}" : ""} · ${item.tipe.label}',
+                    style: TextStyle(fontSize: 11, color: item.tipe.color)),
+              ])),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert, size: 16, color: textGrey),
             onSelected: (v) {
@@ -917,8 +1072,20 @@ class _AgendaScreenState extends State<AgendaScreen>
               if (v == 'delete') _konfirmasiHapus(item);
             },
             itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Row(children: [Icon(Icons.edit, size: 14, color: primaryBlue), SizedBox(width: 8), Text('Edit')])),
-              PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete, size: 14, color: Color(0xFFDC2626)), SizedBox(width: 8), Text('Hapus', style: TextStyle(color: Color(0xFFDC2626)))])),
+              PopupMenuItem(
+                  value: 'edit',
+                  child: Row(children: [
+                    Icon(Icons.edit, size: 14, color: primaryBlue),
+                    SizedBox(width: 8),
+                    Text('Edit')
+                  ])),
+              PopupMenuItem(
+                  value: 'delete',
+                  child: Row(children: [
+                    Icon(Icons.delete, size: 14, color: Color(0xFFDC2626)),
+                    SizedBox(width: 8),
+                    Text('Hapus', style: TextStyle(color: Color(0xFFDC2626)))
+                  ])),
             ],
           ),
         ]),
@@ -937,7 +1104,8 @@ class _AgendaScreenState extends State<AgendaScreen>
       ),
       child: Row(children: [
         Container(
-          width: 40, height: 40,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
             color: item.tipe.color.withOpacity(0.1),
             borderRadius: BorderRadius.circular(8),
@@ -945,9 +1113,12 @@ class _AgendaScreenState extends State<AgendaScreen>
           child: Icon(item.tipe.icon, color: item.tipe.color, size: 20),
         ),
         const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(item.judul,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textDark)),
+              style: const TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w600, color: textDark)),
           const SizedBox(height: 2),
           Text(
             '${item.tanggal.day} ${_namaBulan[item.tanggal.month - 1]}  •  ${item.jam}${item.jamSelesai != null ? " – ${item.jamSelesai}" : ""}',
@@ -963,8 +1134,20 @@ class _AgendaScreenState extends State<AgendaScreen>
             if (v == 'delete') _konfirmasiHapus(item);
           },
           itemBuilder: (_) => const [
-            PopupMenuItem(value: 'edit', child: Row(children: [Icon(Icons.edit, size: 14, color: primaryBlue), SizedBox(width: 8), Text('Edit')])),
-            PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete, size: 14, color: Color(0xFFDC2626)), SizedBox(width: 8), Text('Hapus', style: TextStyle(color: Color(0xFFDC2626)))])),
+            PopupMenuItem(
+                value: 'edit',
+                child: Row(children: [
+                  Icon(Icons.edit, size: 14, color: primaryBlue),
+                  SizedBox(width: 8),
+                  Text('Edit')
+                ])),
+            PopupMenuItem(
+                value: 'delete',
+                child: Row(children: [
+                  Icon(Icons.delete, size: 14, color: Color(0xFFDC2626)),
+                  SizedBox(width: 8),
+                  Text('Hapus', style: TextStyle(color: Color(0xFFDC2626)))
+                ])),
           ],
         ),
       ]),
@@ -979,7 +1162,9 @@ class _AgendaScreenState extends State<AgendaScreen>
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: tipe.color.withOpacity(0.3)),
       ),
-      child: Text(tipe.label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: tipe.color)),
+      child: Text(tipe.label,
+          style: TextStyle(
+              fontSize: 10, fontWeight: FontWeight.w700, color: tipe.color)),
     );
   }
 
@@ -1003,42 +1188,70 @@ class _AgendaScreenState extends State<AgendaScreen>
           ),
           padding: const EdgeInsets.all(20),
           child: Column(children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: borderColor, borderRadius: BorderRadius.circular(2))),
+            Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                    color: borderColor,
+                    borderRadius: BorderRadius.circular(2))),
             const SizedBox(height: 16),
             Row(children: [
               Container(
-                width: 42, height: 42,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
                   color: _isToday(date) ? primaryBlue : lightBlue,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
                   child: Text('${date.day}',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 18,
                           color: _isToday(date) ? Colors.white : primaryBlue)),
                 ),
               ),
               const SizedBox(width: 12),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${_namaHari[date.weekday - 1]}, ${date.day} ${_namaBulan[date.month - 1]} ${date.year}',
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: textDark)),
-                Text('${items.length} agenda', style: const TextStyle(fontSize: 12, color: textGrey)),
+                Text(
+                    '${_namaHari[date.weekday - 1]}, ${date.day} ${_namaBulan[date.month - 1]} ${date.year}',
+                    style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: textDark)),
+                Text('${items.length} agenda',
+                    style: const TextStyle(fontSize: 12, color: textGrey)),
               ]),
               const Spacer(),
               ElevatedButton.icon(
-                onPressed: () { Navigator.pop(context); _showFormAgenda(null, defaultDate: date); },
-                style: ElevatedButton.styleFrom(backgroundColor: primaryBlue, foregroundColor: Colors.white,
-                    elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+                onPressed: () {
+                  Navigator.pop(context);
+                  _showFormAgenda(null, defaultDate: date);
+                },
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryBlue,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 8)),
                 icon: const Icon(Icons.add, size: 14),
-                label: const Text('Tambah', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                label: const Text('Tambah',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               ),
             ]),
             const Divider(height: 24),
             Expanded(
               child: items.isEmpty
-                  ? const Center(child: Text('Tidak ada agenda', style: TextStyle(color: textGrey)))
-                  : ListView(controller: ctrl, children: items.map((i) => _buildAgendaChipMobile(i)).toList()),
+                  ? const Center(
+                      child: Text('Tidak ada agenda',
+                          style: TextStyle(color: textGrey)))
+                  : ListView(
+                      controller: ctrl,
+                      children:
+                          items.map((i) => _buildAgendaChipMobile(i)).toList()),
             ),
           ]),
         ),
@@ -1057,49 +1270,81 @@ class _AgendaScreenState extends State<AgendaScreen>
         child: Container(
           width: _isMobile ? double.infinity : 400,
           padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: item.tipe.color.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-                child: Icon(item.tipe.icon, color: item.tipe.color, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(item.judul, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: textDark)),
-                _buildTipeBadge(item.tipe),
-              ])),
-              IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, size: 20, color: textGrey)),
-            ]),
-            const Divider(height: 24),
-            _detailRow(Icons.calendar_today, 'Tanggal',
-                '${_namaHari[item.tanggal.weekday - 1]}, ${item.tanggal.day} ${_namaBulan[item.tanggal.month - 1]} ${item.tanggal.year}'),
-            const SizedBox(height: 10),
-            _detailRow(Icons.access_time, 'Waktu',
-                '${item.jam}${item.jamSelesai != null ? " – ${item.jamSelesai}" : ""}'),
-            if (item.deskripsi != null) ...[
-              const SizedBox(height: 10),
-              _detailRow(Icons.notes, 'Deskripsi', item.deskripsi!),
-            ],
-            const SizedBox(height: 20),
-            Row(children: [
-              Expanded(child: OutlinedButton.icon(
-                onPressed: () { Navigator.pop(context); _konfirmasiHapus(item); },
-                icon: const Icon(Icons.delete, size: 14, color: Color(0xFFDC2626)),
-                label: const Text('Hapus', style: TextStyle(color: Color(0xFFDC2626), fontSize: 13)),
-                style: OutlinedButton.styleFrom(side: const BorderSide(color: Color(0xFFDC2626)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
-              )),
-              const SizedBox(width: 10),
-              Expanded(child: ElevatedButton.icon(
-                onPressed: () { Navigator.pop(context); _showFormAgenda(item); },
-                icon: const Icon(Icons.edit, size: 14),
-                label: const Text('Edit', style: TextStyle(fontSize: 13)),
-                style: ElevatedButton.styleFrom(backgroundColor: primaryBlue, foregroundColor: Colors.white,
-                    elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
-              )),
-            ]),
-          ]),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                        color: item.tipe.color.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(10)),
+                    child:
+                        Icon(item.tipe.icon, color: item.tipe.color, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        Text(item.judul,
+                            style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: textDark)),
+                        _buildTipeBadge(item.tipe),
+                      ])),
+                  IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close, size: 20, color: textGrey)),
+                ]),
+                const Divider(height: 24),
+                _detailRow(Icons.calendar_today, 'Tanggal',
+                    '${_namaHari[item.tanggal.weekday - 1]}, ${item.tanggal.day} ${_namaBulan[item.tanggal.month - 1]} ${item.tanggal.year}'),
+                const SizedBox(height: 10),
+                _detailRow(Icons.access_time, 'Waktu',
+                    '${item.jam}${item.jamSelesai != null ? " – ${item.jamSelesai}" : ""}'),
+                if (item.deskripsi != null) ...[
+                  const SizedBox(height: 10),
+                  _detailRow(Icons.notes, 'Deskripsi', item.deskripsi!),
+                ],
+                const SizedBox(height: 20),
+                Row(children: [
+                  Expanded(
+                      child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _konfirmasiHapus(item);
+                    },
+                    icon: const Icon(Icons.delete,
+                        size: 14, color: Color(0xFFDC2626)),
+                    label: const Text('Hapus',
+                        style:
+                            TextStyle(color: Color(0xFFDC2626), fontSize: 13)),
+                    style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFFDC2626)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8))),
+                  )),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _showFormAgenda(item);
+                    },
+                    icon: const Icon(Icons.edit, size: 14),
+                    label: const Text('Edit', style: TextStyle(fontSize: 13)),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryBlue,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8))),
+                  )),
+                ]),
+              ]),
         ),
       ),
     );
@@ -1109,8 +1354,14 @@ class _AgendaScreenState extends State<AgendaScreen>
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Icon(icon, size: 16, color: primaryBlue),
       const SizedBox(width: 10),
-      SizedBox(width: 72, child: Text(label, style: const TextStyle(fontSize: 12, color: textGrey))),
-      Expanded(child: Text(value, style: const TextStyle(fontSize: 13, color: textDark, fontWeight: FontWeight.w500))),
+      SizedBox(
+          width: 72,
+          child: Text(label,
+              style: const TextStyle(fontSize: 12, color: textGrey))),
+      Expanded(
+          child: Text(value,
+              style: const TextStyle(
+                  fontSize: 13, color: textDark, fontWeight: FontWeight.w500))),
     ]);
   }
 
@@ -1119,10 +1370,10 @@ class _AgendaScreenState extends State<AgendaScreen>
   // ─────────────────────────────────────────────────────────────────────────
   void _showFormAgenda(AgendaItem? existing, {DateTime? defaultDate}) {
     final judulCtrl = TextEditingController(text: existing?.judul ?? '');
-    final deskCtrl  = TextEditingController(text: existing?.deskripsi ?? '');
-    DateTime selDate   = existing?.tanggal ?? defaultDate ?? DateTime.now();
-    String   selJam    = existing?.jam ?? '08:00';
-    String?  selJamEnd = existing?.jamSelesai;
+    final deskCtrl = TextEditingController(text: existing?.deskripsi ?? '');
+    DateTime selDate = existing?.tanggal ?? defaultDate ?? DateTime.now();
+    String selJam = existing?.jam ?? '08:00';
+    String? selJamEnd = existing?.jamSelesai;
     TipeAgenda selTipe = existing?.tipe ?? TipeAgenda.meeting;
     final isEdit = existing != null;
 
@@ -1130,204 +1381,275 @@ class _AgendaScreenState extends State<AgendaScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          insetPadding: EdgeInsets.symmetric(horizontal: _isMobile ? 16 : 40, vertical: 24),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          insetPadding: EdgeInsets.symmetric(
+              horizontal: _isMobile ? 16 : 40, vertical: 24),
           child: Container(
             width: _isMobile ? double.infinity : 480,
             padding: const EdgeInsets.all(24),
             child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                // Header dialog
-                Row(children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: lightBlue, borderRadius: BorderRadius.circular(8)),
-                    child: Icon(isEdit ? Icons.edit_calendar : Icons.add_task, color: primaryBlue, size: 20),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(isEdit ? 'Edit Agenda' : 'Tambah Agenda Baru',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: textDark))),
-                  IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close, color: textGrey, size: 20)),
-                ]),
-                const Divider(height: 24),
-
-                // Judul
-                _formLabel('Judul Agenda *'),
-                const SizedBox(height: 6),
-                TextFormField(
-                  controller: judulCtrl,
-                  style: const TextStyle(fontSize: 13, color: textDark),
-                  decoration: _inputDeco('contoh: Stand-up Meeting').copyWith(
-                    prefixIcon: const Icon(Icons.title, size: 18, color: textGrey),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Tipe agenda
-                _formLabel('Tipe Agenda'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8, runSpacing: 8,
-                  children: TipeAgenda.values.map((t) {
-                    final sel = selTipe == t;
-                    return GestureDetector(
-                      onTap: () => setLocal(() => selTipe = t),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Header dialog
+                    Row(children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: sel ? t.color : t.color.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: sel ? t.color : t.color.withOpacity(0.3)),
-                        ),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(t.icon, size: 13, color: sel ? Colors.white : t.color),
-                          const SizedBox(width: 5),
-                          Text(t.label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600,
-                              color: sel ? Colors.white : t.color)),
-                        ]),
+                            color: lightBlue,
+                            borderRadius: BorderRadius.circular(8)),
+                        child: Icon(
+                            isEdit ? Icons.edit_calendar : Icons.add_task,
+                            color: primaryBlue,
+                            size: 20),
                       ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
-
-                // Tanggal
-                _formLabel('Tanggal *'),
-                const SizedBox(height: 6),
-                InkWell(
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: ctx,
-                      initialDate: selDate,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2030),
-                    );
-                    if (picked != null) setLocal(() => selDate = picked);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFAFBFC),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: borderColor),
-                    ),
-                    child: Row(children: [
-                      const Icon(Icons.calendar_today, size: 18, color: textGrey),
                       const SizedBox(width: 10),
-                      Text(
-                        '${_namaHari[selDate.weekday - 1]}, ${selDate.day} ${_namaBulan[selDate.month - 1]} ${selDate.year}',
-                        style: const TextStyle(fontSize: 13, color: textDark),
-                      ),
-                      const Spacer(),
-                      const Icon(Icons.arrow_drop_down, color: textGrey),
+                      Expanded(
+                          child: Text(
+                              isEdit ? 'Edit Agenda' : 'Tambah Agenda Baru',
+                              style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: textDark))),
+                      IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close,
+                              color: textGrey, size: 20)),
                     ]),
-                  ),
-                ),
-                const SizedBox(height: 16),
+                    const Divider(height: 24),
 
-                // Jam mulai & selesai
-                Row(children: [
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    _formLabel('Jam Mulai *'),
+                    // Judul
+                    _formLabel('Judul Agenda *'),
                     const SizedBox(height: 6),
-                    InkWell(
-                      onTap: () async {
-                        final t = await showTimePicker(
-                          context: ctx,
-                          initialTime: TimeOfDay(
-                            hour: int.parse(selJam.split(':')[0]),
-                            minute: int.parse(selJam.split(':')[1]),
+                    TextFormField(
+                      controller: judulCtrl,
+                      style: const TextStyle(fontSize: 13, color: textDark),
+                      decoration:
+                          _inputDeco('contoh: Stand-up Meeting').copyWith(
+                        prefixIcon:
+                            const Icon(Icons.title, size: 18, color: textGrey),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Tipe agenda
+                    _formLabel('Tipe Agenda'),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: TipeAgenda.values.map((t) {
+                        final sel = selTipe == t;
+                        return GestureDetector(
+                          onTap: () => setLocal(() => selTipe = t),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: sel ? t.color : t.color.withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                  color:
+                                      sel ? t.color : t.color.withOpacity(0.3)),
+                            ),
+                            child:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(t.icon,
+                                  size: 13,
+                                  color: sel ? Colors.white : t.color),
+                              const SizedBox(width: 5),
+                              Text(t.label,
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: sel ? Colors.white : t.color)),
+                            ]),
                           ),
                         );
-                        if (t != null) setLocal(() => selJam = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}');
-                      },
-                      child: _timePickerBox(selJam),
+                      }).toList(),
                     ),
-                  ])),
-                  const SizedBox(width: 12),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    _formLabel('Jam Selesai'),
+                    const SizedBox(height: 16),
+
+                    // Tanggal
+                    _formLabel('Tanggal *'),
                     const SizedBox(height: 6),
                     InkWell(
                       onTap: () async {
-                        final init = selJamEnd != null
-                            ? TimeOfDay(hour: int.parse(selJamEnd!.split(':')[0]), minute: int.parse(selJamEnd!.split(':')[1]))
-                            : TimeOfDay.now();
-                        final t = await showTimePicker(context: ctx, initialTime: init);
-                        if (t != null) setLocal(() => selJamEnd = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}');
+                        final picked = await showDatePicker(
+                          context: ctx,
+                          initialDate: selDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2030),
+                        );
+                        if (picked != null) setLocal(() => selDate = picked);
                       },
-                      child: _timePickerBox(selJamEnd ?? '– Opsional –'),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 13),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFAFBFC),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Row(children: [
+                          const Icon(Icons.calendar_today,
+                              size: 18, color: textGrey),
+                          const SizedBox(width: 10),
+                          Text(
+                            '${_namaHari[selDate.weekday - 1]}, ${selDate.day} ${_namaBulan[selDate.month - 1]} ${selDate.year}',
+                            style:
+                                const TextStyle(fontSize: 13, color: textDark),
+                          ),
+                          const Spacer(),
+                          const Icon(Icons.arrow_drop_down, color: textGrey),
+                        ]),
+                      ),
                     ),
-                  ])),
-                ]),
-                const SizedBox(height: 16),
+                    const SizedBox(height: 16),
 
-                // Deskripsi
-                _formLabel('Deskripsi'),
-                const SizedBox(height: 6),
-                TextFormField(
-                  controller: deskCtrl,
-                  maxLines: 3,
-                  style: const TextStyle(fontSize: 13, color: textDark),
-                  decoration: _inputDeco('Keterangan tambahan (opsional)').copyWith(
-                    prefixIcon: const Padding(
-                      padding: EdgeInsets.only(bottom: 40),
-                      child: Icon(Icons.notes, size: 18, color: textGrey),
+                    // Jam mulai & selesai
+                    Row(children: [
+                      Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                            _formLabel('Jam Mulai *'),
+                            const SizedBox(height: 6),
+                            InkWell(
+                              onTap: () async {
+                                final t = await showTimePicker(
+                                  context: ctx,
+                                  initialTime: TimeOfDay(
+                                    hour: int.parse(selJam.split(':')[0]),
+                                    minute: int.parse(selJam.split(':')[1]),
+                                  ),
+                                );
+                                if (t != null)
+                                  setLocal(() => selJam =
+                                      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}');
+                              },
+                              child: _timePickerBox(selJam),
+                            ),
+                          ])),
+                      const SizedBox(width: 12),
+                      Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                            _formLabel('Jam Selesai'),
+                            const SizedBox(height: 6),
+                            InkWell(
+                              onTap: () async {
+                                final init = selJamEnd != null
+                                    ? TimeOfDay(
+                                        hour:
+                                            int.parse(selJamEnd!.split(':')[0]),
+                                        minute:
+                                            int.parse(selJamEnd!.split(':')[1]))
+                                    : TimeOfDay.now();
+                                final t = await showTimePicker(
+                                    context: ctx, initialTime: init);
+                                if (t != null)
+                                  setLocal(() => selJamEnd =
+                                      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}');
+                              },
+                              child:
+                                  _timePickerBox(selJamEnd ?? '– Opsional –'),
+                            ),
+                          ])),
+                    ]),
+                    const SizedBox(height: 16),
+
+                    // Deskripsi
+                    _formLabel('Deskripsi'),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: deskCtrl,
+                      maxLines: 3,
+                      style: const TextStyle(fontSize: 13, color: textDark),
+                      decoration:
+                          _inputDeco('Keterangan tambahan (opsional)').copyWith(
+                        prefixIcon: const Padding(
+                          padding: EdgeInsets.only(bottom: 40),
+                          child: Icon(Icons.notes, size: 18, color: textGrey),
+                        ),
+                        alignLabelWithHint: true,
+                      ),
                     ),
-                    alignLabelWithHint: true,
-                  ),
-                ),
-                const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-                // Tombol aksi
-                Row(children: [
-                  Expanded(child: OutlinedButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    style: OutlinedButton.styleFrom(foregroundColor: textGrey, side: const BorderSide(color: borderColor),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(vertical: 14)),
-                    child: const Text('Batal'),
-                  )),
-                  const SizedBox(width: 12),
-                  Expanded(child: ElevatedButton.icon(
-                    onPressed: () {
-                      if (judulCtrl.text.trim().isEmpty) {
-                        _showSnack('Judul agenda tidak boleh kosong!');
-                        return;
-                      }
-                      setState(() {
-                        if (isEdit) {
-                          existing!.judul     = judulCtrl.text.trim();
-                          existing.deskripsi  = deskCtrl.text.trim().isEmpty ? null : deskCtrl.text.trim();
-                          existing.tanggal    = selDate;
-                          existing.jam        = selJam;
-                          existing.jamSelesai = selJamEnd;
-                          existing.tipe       = selTipe;
-                        } else {
-                          _agendaList.add(AgendaItem(
-                            id: DateTime.now().millisecondsSinceEpoch.toString(),
-                            judul:     judulCtrl.text.trim(),
-                            deskripsi: deskCtrl.text.trim().isEmpty ? null : deskCtrl.text.trim(),
-                            tanggal:   selDate,
-                            jam:       selJam,
-                            jamSelesai: selJamEnd,
-                            tipe:      selTipe,
-                          ));
-                        }
-                      });
-                      Navigator.pop(ctx);
-                      _showSnack(isEdit ? 'Agenda diperbarui!' : 'Agenda ditambahkan!', isSuccess: true);
-                    },
-                    icon: Icon(isEdit ? Icons.save : Icons.add, size: 16),
-                    label: Text(isEdit ? 'Simpan Perubahan' : 'Tambah Agenda',
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                    style: ElevatedButton.styleFrom(backgroundColor: primaryBlue, foregroundColor: Colors.white,
-                        elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(vertical: 14)),
-                  )),
-                ]),
-              ]),
+                    // Tombol aksi
+                    Row(children: [
+                      Expanded(
+                          child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: OutlinedButton.styleFrom(
+                            foregroundColor: textGrey,
+                            side: const BorderSide(color: borderColor),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                            padding: const EdgeInsets.symmetric(vertical: 14)),
+                        child: const Text('Batal'),
+                      )),
+                      const SizedBox(width: 12),
+                      Expanded(
+                          child: ElevatedButton.icon(
+                        onPressed: () {
+                          if (judulCtrl.text.trim().isEmpty) {
+                            _showSnack('Judul agenda tidak boleh kosong!');
+                            return;
+                          }
+                          setState(() {
+                            if (isEdit) {
+                              existing!.judul = judulCtrl.text.trim();
+                              existing.deskripsi = deskCtrl.text.trim().isEmpty
+                                  ? null
+                                  : deskCtrl.text.trim();
+                              existing.tanggal = selDate;
+                              existing.jam = selJam;
+                              existing.jamSelesai = selJamEnd;
+                              existing.tipe = selTipe;
+                            } else {
+                              _agendaList.add(AgendaItem(
+                                id: DateTime.now()
+                                    .millisecondsSinceEpoch
+                                    .toString(),
+                                judul: judulCtrl.text.trim(),
+                                deskripsi: deskCtrl.text.trim().isEmpty
+                                    ? null
+                                    : deskCtrl.text.trim(),
+                                tanggal: selDate,
+                                jam: selJam,
+                                jamSelesai: selJamEnd,
+                                tipe: selTipe,
+                              ));
+                            }
+                          });
+                          Navigator.pop(ctx);
+                          _showSnack(
+                              isEdit
+                                  ? 'Agenda diperbarui!'
+                                  : 'Agenda ditambahkan!',
+                              isSuccess: true);
+                        },
+                        icon: Icon(isEdit ? Icons.save : Icons.add, size: 16),
+                        label: Text(
+                            isEdit ? 'Simpan Perubahan' : 'Tambah Agenda',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 13)),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: primaryBlue,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                            padding: const EdgeInsets.symmetric(vertical: 14)),
+                      )),
+                    ]),
+                  ]),
             ),
           ),
         ),
@@ -1365,35 +1687,51 @@ class _AgendaScreenState extends State<AgendaScreen>
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
               padding: const EdgeInsets.all(14),
-              decoration: const BoxDecoration(color: Color(0xFFFEE2E2), shape: BoxShape.circle),
-              child: const Icon(Icons.delete_forever, color: Color(0xFFDC2626), size: 28),
+              decoration: const BoxDecoration(
+                  color: Color(0xFFFEE2E2), shape: BoxShape.circle),
+              child: const Icon(Icons.delete_forever,
+                  color: Color(0xFFDC2626), size: 28),
             ),
             const SizedBox(height: 16),
             const Text('Hapus Agenda?',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: textDark)),
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: textDark)),
             const SizedBox(height: 8),
             Text('"${item.judul}" akan dihapus permanen.',
-                textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: textGrey)),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: textGrey)),
             const SizedBox(height: 20),
             Row(children: [
-              Expanded(child: OutlinedButton(
+              Expanded(
+                  child: OutlinedButton(
                 onPressed: () => Navigator.pop(context),
-                style: OutlinedButton.styleFrom(foregroundColor: textGrey, side: const BorderSide(color: borderColor),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                style: OutlinedButton.styleFrom(
+                    foregroundColor: textGrey,
+                    side: const BorderSide(color: borderColor),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(vertical: 12)),
                 child: const Text('Batal'),
               )),
               const SizedBox(width: 10),
-              Expanded(child: ElevatedButton(
+              Expanded(
+                  child: ElevatedButton(
                 onPressed: () {
                   setState(() => _agendaList.remove(item));
                   Navigator.pop(context);
                   _showSnack('Agenda dihapus!', isSuccess: true);
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white,
-                    elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFDC2626),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(vertical: 12)),
-                child: const Text('Hapus', style: TextStyle(fontWeight: FontWeight.w600)),
+                child: const Text('Hapus',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
               )),
             ]),
           ]),
@@ -1410,7 +1748,8 @@ class _AgendaScreenState extends State<AgendaScreen>
   static const bool _isMobileStatic = false;
 
   Widget _formLabel(String text) => Text(text,
-      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textDark));
+      style: const TextStyle(
+          fontSize: 13, fontWeight: FontWeight.w600, color: textDark));
 
   InputDecoration _inputDeco(String hint) {
     return InputDecoration(
@@ -1419,16 +1758,23 @@ class _AgendaScreenState extends State<AgendaScreen>
       filled: true,
       fillColor: const Color(0xFFFAFBFC),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: borderColor)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: borderColor)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: primaryBlue, width: 1.5)),
+      border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: borderColor)),
+      enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: borderColor)),
+      focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: primaryBlue, width: 1.5)),
     );
   }
 
   void _showSnack(String msg, {bool isSuccess = false}) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(msg),
-      backgroundColor: isSuccess ? const Color(0xFF16A34A) : const Color(0xFF0066B3),
+      backgroundColor:
+          isSuccess ? const Color(0xFF16A34A) : const Color(0xFF0066B3),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       duration: const Duration(seconds: 2),

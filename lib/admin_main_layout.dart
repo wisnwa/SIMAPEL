@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // Tambahkan ini
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:simapel/dahsboard_screen.dart';
 import 'create_divisi_screen.dart';
 import 'manage_divisi_screen.dart';
@@ -19,7 +19,7 @@ const double kMobileBreakpoint = 600;
 const double kTabletBreakpoint = 900;
 
 class AdminMainLayout extends StatefulWidget {
-  final String adminEmail; // Tambahkan parameter untuk identifikasi user
+  final String adminEmail;
   const AdminMainLayout({Key? key, required this.adminEmail}) : super(key: key);
 
   @override
@@ -34,6 +34,9 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
 
   // Variabel penampung data dari Firebase
   Map<String, dynamic>? adminData;
+
+  // Variabel penampung ID untuk Detail Screen
+  String? selectedUserId;
 
   late AnimationController _drawerAnimController;
   late Animation<double> _drawerSlideAnim;
@@ -57,9 +60,14 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     super.dispose();
   }
 
-  void navigateTo(String route) {
+  // FIXED: Fungsi navigasi pusat yang mendukung ID opsional
+  void navigateTo(String route, {String? id}) {
     setState(() {
       currentRoute = route;
+      // Simpan ID jika ada (seperti saat klik 'Lihat Detail' di ManageUserScreen)
+      // Reset ID jika pindah ke menu utama lainnya agar tidak tertinggal data lama
+      selectedUserId = id;
+
       if (isMobileDrawerOpen) _closeMobileDrawer();
     });
   }
@@ -86,7 +94,6 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
       isSidebarExpanded = false;
     }
 
-    // ── KONEKSI FIREBASE STREAM ──
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('users')
@@ -94,7 +101,6 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
           .limit(1)
           .snapshots(),
       builder: (context, snapshot) {
-        // Ambil data jika tersedia
         if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
           adminData = snapshot.data!.docs.first.data() as Map<String, dynamic>;
         }
@@ -188,7 +194,6 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     );
   }
 
-  // ── AREA PROFIL (SINKRON FIREBASE) ──
   Widget _buildProfileArea({required bool isMobile}) {
     return InkWell(
       onTap: () => navigateTo('Profile'),
@@ -237,14 +242,13 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
       children: [
         const SizedBox(height: 16),
         if (expanded)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
-                const Icon(Icons.admin_panel_settings,
-                    color: Colors.white, size: 28),
-                const SizedBox(width: 10),
-                const Text(
+                Icon(Icons.admin_panel_settings, color: Colors.white, size: 28),
+                SizedBox(width: 10),
+                Text(
                   'SIMAPEL',
                   style: TextStyle(
                       color: Colors.white,
@@ -276,13 +280,13 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     );
   }
 
+  // ─────────────────────── SCREEN NAVIGATION ────────────────────────
   Widget _buildCurrentScreen() {
     switch (currentRoute) {
       case 'Dashboard':
         return const DashboardScreen();
       case 'Profile':
-        return ProfileAdminScreen(
-            userData: adminData); // Teruskan data Firebase
+        return ProfileAdminScreen(userData: adminData);
       case 'Manajemen Divisi':
       case 'Divisi':
         return ManageDivisiScreen(onNavigate: navigateTo);
@@ -301,8 +305,12 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
         return ManageUserScreen(onNavigate: navigateTo);
       case 'Create User':
         return CreateUserScreen(onNavigate: navigateTo);
+
+      // FIXED: Implementasi rute Detail User dengan ID
       case 'Detail User':
-        return DetailUserScreen(onNavigate: navigateTo);
+        return DetailUserScreen(
+            onNavigate: navigateTo, userId: selectedUserId ?? "");
+
       case 'Permohonan Magang':
         return ManagePermohonanScreen(onNavigate: navigateTo);
       case 'Detail Permohonan':
@@ -312,7 +320,6 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     }
   }
 
-  // ── NOTIFICATION BADGE ASLI ──
   Widget _buildNotificationBadge() {
     return Stack(
       children: [
@@ -382,7 +389,16 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
             style: const TextStyle(
                 color: Colors.white, fontWeight: FontWeight.bold)),
         children: children.map((child) {
-          final isChildActive = currentRoute.contains(child);
+          // Logika mencocokkan route aktif untuk highlight menu
+          bool isChildActive = false;
+          if (child == 'Divisi')
+            isChildActive = currentRoute == 'Manajemen Divisi';
+          else if (child == 'User')
+            isChildActive = (currentRoute == 'Manajemen User' ||
+                currentRoute == 'Detail User');
+          else
+            isChildActive = currentRoute == child;
+
           return Container(
             color: isChildActive
                 ? Colors.white.withOpacity(0.3)
@@ -392,12 +408,13 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
               title: Text("• $child",
                   style: const TextStyle(color: Colors.white, fontSize: 14)),
               onTap: () {
-                if (child == 'Divisi')
+                if (child == 'Divisi') {
                   navigateTo('Manajemen Divisi');
-                else if (child == 'User')
+                } else if (child == 'User') {
                   navigateTo('Manajemen User');
-                else
+                } else {
                   navigateTo(child);
+                }
               },
             ),
           );
