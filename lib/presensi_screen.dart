@@ -65,11 +65,16 @@ class _PresensiScreenState extends State<PresensiScreen> {
 
   Color _statusColor(String status) {
     switch (status) {
-      case 'Hadir':  return const Color(0xFF0F9D58);
-      case 'Izin':   return const Color(0xFF2196F3);
-      case 'Sakit':  return const Color(0xFFF44336);
-      case 'Alfa':   return const Color(0xFFFFC107);
-      default:       return Colors.grey;
+      case 'Hadir':
+        return const Color(0xFF0F9D58);
+      case 'Izin':
+        return const Color(0xFF2196F3);
+      case 'Sakit':
+        return const Color(0xFFF44336);
+      case 'Alfa':
+        return const Color(0xFFFFC107);
+      default:
+        return Colors.grey;
     }
   }
 
@@ -86,16 +91,14 @@ class _PresensiScreenState extends State<PresensiScreen> {
               fontSize: isMobile ? 18 : 24, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 20),
-
         isMobile ? _buildMobileFilter() : _buildDesktopFilter(),
         const SizedBox(height: 20),
-
         isMobile ? _buildMobileCards() : _buildDesktopTable(),
         const SizedBox(height: 24),
-
         isMobile
             ? SizedBox(width: double.infinity, child: _buildExportButton())
-            : Align(alignment: Alignment.centerLeft, child: _buildExportButton()),
+            : Align(
+                alignment: Alignment.centerLeft, child: _buildExportButton()),
       ],
     );
   }
@@ -170,8 +173,7 @@ class _PresensiScreenState extends State<PresensiScreen> {
       onTap: () => _selectDate(context),
       decoration: InputDecoration(
         hintText: "Pilih Tanggal",
-        suffixIcon:
-            const Icon(Icons.calendar_month, color: Color(0xFF0066B3)),
+        suffixIcon: const Icon(Icons.calendar_month, color: Color(0xFF0066B3)),
         filled: true,
         fillColor: Colors.white,
         border: OutlineInputBorder(
@@ -187,14 +189,12 @@ class _PresensiScreenState extends State<PresensiScreen> {
     return ElevatedButton.icon(
       onPressed: () {},
       icon: const Icon(Icons.download, color: Colors.white, size: 18),
-      label: const Text("Ekspor ke Excel",
-          style: TextStyle(color: Colors.white)),
+      label:
+          const Text("Ekspor ke Excel", style: TextStyle(color: Colors.white)),
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.green[700],
-        padding:
-            const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
     );
   }
@@ -219,17 +219,16 @@ class _PresensiScreenState extends State<PresensiScreen> {
           final totalFlex = _colFlex.fold(0, (a, b) => a + b);
           // Kurangi padding kiri+kanan dari total lebar
           final availableWidth = constraints.maxWidth - 32;
-          final widths = _colFlex
-              .map((f) => availableWidth * f / totalFlex)
-              .toList();
+          final widths =
+              _colFlex.map((f) => availableWidth * f / totalFlex).toList();
 
           return Column(
             children: [
               // Header
               Container(
                 color: const Color(0xFF0066B3),
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 child: Row(
                   children: [
                     _buildHeaderCell(widths[0], 'Nama / Tgl'),
@@ -249,8 +248,7 @@ class _PresensiScreenState extends State<PresensiScreen> {
                 itemCount: _dummyData.length,
                 separatorBuilder: (_, __) =>
                     const Divider(height: 1, thickness: 1),
-                itemBuilder: (_, i) =>
-                    _buildDesktopRow(_dummyData[i], widths),
+                itemBuilder: (_, i) => _buildDesktopRow(_dummyData[i], widths),
               ),
             ],
           );
@@ -264,17 +262,14 @@ class _PresensiScreenState extends State<PresensiScreen> {
       width: width,
       child: Text(label,
           style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 13)),
+              color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
     );
   }
 
   Widget _buildDesktopRow(Map<String, String?> d, List<double> widths) {
     final color = _statusColor(d['status']!);
     return Padding(
-      padding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
           // Nama & Tgl
@@ -287,16 +282,14 @@ class _PresensiScreenState extends State<PresensiScreen> {
                     style: const TextStyle(
                         fontWeight: FontWeight.w600, fontSize: 13)),
                 Text(d['tgl']!,
-                    style: const TextStyle(
-                        fontSize: 11, color: Colors.grey)),
+                    style: const TextStyle(fontSize: 11, color: Colors.grey)),
               ],
             ),
           ),
           // Jam
           SizedBox(
             width: widths[1],
-            child: Text(d['jam']!,
-                style: const TextStyle(fontSize: 13)),
+            child: Text(d['jam']!, style: const TextStyle(fontSize: 13)),
           ),
           // Status
           SizedBox(
@@ -306,8 +299,7 @@ class _PresensiScreenState extends State<PresensiScreen> {
           // Lokasi
           SizedBox(
             width: widths[3],
-            child: Text(d['lokasi']!,
-                style: const TextStyle(fontSize: 13)),
+            child: Text(d['lokasi']!, style: const TextStyle(fontSize: 13)),
           ),
           // Aktivitas
           SizedBox(
@@ -329,14 +321,12 @@ class _PresensiScreenState extends State<PresensiScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  icon: const Icon(Icons.edit,
-                      color: Colors.blue, size: 18),
+                  icon: const Icon(Icons.edit, color: Colors.blue, size: 18),
                   visualDensity: VisualDensity.compact,
                   onPressed: () {},
                 ),
                 IconButton(
-                  icon: const Icon(Icons.delete,
-                      color: Colors.red, size: 18),
+                  icon: const Icon(Icons.delete, color: Colors.red, size: 18),
                   visualDensity: VisualDensity.compact,
                   onPressed: () {},
                 ),
@@ -370,12 +360,11 @@ class _PresensiScreenState extends State<PresensiScreen> {
         children: [
           // Header card
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: color.withOpacity(0.08),
-              borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(12)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(12)),
               border: Border(left: BorderSide(color: color, width: 4)),
             ),
             child: Row(
@@ -387,8 +376,7 @@ class _PresensiScreenState extends State<PresensiScreen> {
                     children: [
                       Text(d['nama']!,
                           style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15)),
+                              fontWeight: FontWeight.bold, fontSize: 15)),
                       const SizedBox(height: 2),
                       Text(d['tgl']!,
                           style: const TextStyle(
@@ -409,12 +397,10 @@ class _PresensiScreenState extends State<PresensiScreen> {
                 const SizedBox(height: 6),
                 _buildInfoRow(Icons.location_on, "Lokasi", d['lokasi']!),
                 const SizedBox(height: 6),
-                _buildInfoRow(
-                    Icons.description, "Aktivitas", d['aktivitas']!),
+                _buildInfoRow(Icons.description, "Aktivitas", d['aktivitas']!),
                 if (d['lampiran'] != null) ...[
                   const SizedBox(height: 6),
-                  _buildInfoRow(
-                      Icons.attach_file, "Lampiran", d['lampiran']!,
+                  _buildInfoRow(Icons.attach_file, "Lampiran", d['lampiran']!,
                       isLink: true),
                 ],
                 const Divider(height: 20),
@@ -424,8 +410,7 @@ class _PresensiScreenState extends State<PresensiScreen> {
                     TextButton.icon(
                       onPressed: () {},
                       icon: const Icon(Icons.edit, size: 15),
-                      label: const Text("Edit",
-                          style: TextStyle(fontSize: 12)),
+                      label: const Text("Edit", style: TextStyle(fontSize: 12)),
                       style: TextButton.styleFrom(
                           foregroundColor: Colors.blue,
                           visualDensity: VisualDensity.compact),
@@ -433,8 +418,8 @@ class _PresensiScreenState extends State<PresensiScreen> {
                     TextButton.icon(
                       onPressed: () {},
                       icon: const Icon(Icons.delete, size: 15),
-                      label: const Text("Hapus",
-                          style: TextStyle(fontSize: 12)),
+                      label:
+                          const Text("Hapus", style: TextStyle(fontSize: 12)),
                       style: TextButton.styleFrom(
                           foregroundColor: Colors.red,
                           visualDensity: VisualDensity.compact),
@@ -460,9 +445,7 @@ class _PresensiScreenState extends State<PresensiScreen> {
       ),
       child: Text(status,
           style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.bold)),
+              color: color, fontSize: 11, fontWeight: FontWeight.bold)),
     );
   }
 
@@ -506,9 +489,8 @@ class _PresensiScreenState extends State<PresensiScreen> {
             style: TextStyle(
               fontSize: 13,
               color: isLink ? Colors.blue : Colors.black87,
-              decoration: isLink
-                  ? TextDecoration.underline
-                  : TextDecoration.none,
+              decoration:
+                  isLink ? TextDecoration.underline : TextDecoration.none,
             ),
             overflow: TextOverflow.ellipsis,
             maxLines: 2,
