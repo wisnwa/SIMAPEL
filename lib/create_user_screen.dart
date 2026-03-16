@@ -36,12 +36,19 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
     super.dispose();
   }
 
-  // ── LOGIKA SAVE DATA DENGAN ANTI-OVERWRITE ID ───────────────────────────
+  // ── LOGIKA SAVE DATA DENGAN AUTO-PASSWORD DARI NO WA ───────────────────
   Future<void> _createUser() async {
     // Validasi dasar
     if (_namaController.text.trim().isEmpty ||
         _emailController.text.trim().isEmpty) {
       _showSnackBar("Nama Lengkap dan Email tidak boleh kosong!", Colors.red);
+      return;
+    }
+
+    // Validasi No Telp (Penting karena digunakan sebagai Password)
+    if (_telpController.text.trim().isEmpty) {
+      _showSnackBar("Nomor WA tidak boleh kosong (digunakan sebagai password)!",
+          Colors.red);
       return;
     }
 
@@ -55,7 +62,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
     try {
       final String prefix = isUserRole ? "user" : "admin";
 
-      // 1. Ambil semua dokumen dengan role yang sama
+      // 1. Ambil semua dokumen dengan role yang sama untuk generate ID custom
       final snapshot = await FirebaseFirestore.instance
           .collection('users')
           .where('role', isEqualTo: isUserRole ? "User" : "Admin")
@@ -67,7 +74,6 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
       if (snapshot.docs.isNotEmpty) {
         for (var doc in snapshot.docs) {
           String docId = doc.id;
-          // Cek apakah ID mengandung underscore sebelum melakukan split
           if (docId.contains('_')) {
             int currentNum = int.tryParse(docId.split('_')[1]) ?? 0;
             if (currentNum > lastNumber) {
@@ -87,6 +93,8 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
         'nama': _namaController.text.trim(),
         'noTelpWA': _telpController.text.trim(),
         'email': _emailController.text.trim(),
+        'password':
+            _telpController.text.trim(), // LOGIKA BARU: Password = No WA
         'role': isUserRole ? "User" : "Admin",
         'createdAt': FieldValue.serverTimestamp(),
       };
@@ -109,7 +117,8 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
 
       if (mounted) {
         _showSnackBar(
-            "Sukses! Akun $customDocId berhasil dibuat.", Colors.green);
+            "Sukses! Akun $customDocId berhasil dibuat dengan password sesuai No. WA.",
+            Colors.green);
         widget.onNavigate('Manajemen User');
       }
     } catch (e) {
@@ -264,8 +273,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                     activeColor: const Color(0xFF0066B3),
                     onChanged: (val) => setState(() {
                       isUserRole = val!;
-                      _selectedDivisiId =
-                          null; // Reset dropdown jika ganti role
+                      _selectedDivisiId = null;
                     }),
                   ),
                   const Text("User (Pemagang)", style: TextStyle(fontSize: 16)),
@@ -308,7 +316,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                   ),
                 ),
                 const SizedBox(height: 25),
-                _buildDivisiDropdown(), // Menggunakan Dropdown Firestore
+                _buildDivisiDropdown(),
                 const SizedBox(height: 25),
                 _buildTextField("Nama Dosen / Guru", _dosenController),
                 const SizedBox(height: 25),

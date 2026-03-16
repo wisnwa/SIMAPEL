@@ -268,11 +268,11 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
               _buildSidebarItem(Icons.dashboard, 'Dashboard', expanded,
                   () => navigateTo('Dashboard')),
               _buildSidebarDropdown(Icons.people, 'Manajemen',
-                  ['User', 'Divisi', 'Permohonan Magang'], expanded),
+                  ['User', 'Divisi', 'Permohonan Magang', 'Agenda'], expanded),
               _buildSidebarDropdown(
                   Icons.monitor, 'Monitoring', ['Presensi'], expanded),
               _buildSidebarDropdown(Icons.settings, 'Pengaturan',
-                  ['WA Gateway API', 'Face ID & Geo', 'Agenda'], expanded),
+                  ['WA Gateway API', 'Face ID & Geo'], expanded),
             ],
           ),
         ),
@@ -306,15 +306,20 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
       case 'Create User':
         return CreateUserScreen(onNavigate: navigateTo);
 
-      // FIXED: Implementasi rute Detail User dengan ID
       case 'Detail User':
         return DetailUserScreen(
             onNavigate: navigateTo, userId: selectedUserId ?? "");
 
       case 'Permohonan Magang':
         return ManagePermohonanScreen(onNavigate: navigateTo);
+
+      // FIXED: Bagian ini sekarang menggunakan selectedUserId yang dioper dari List
       case 'Detail Permohonan':
-        return DetailPermohonanScreen(onNavigate: navigateTo);
+        return DetailPermohonanScreen(
+            onNavigate: navigateTo,
+            submissionId: selectedUserId // Menghubungkan ID yang dipilih
+            );
+
       default:
         return const DashboardScreen();
     }
@@ -389,7 +394,6 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
             style: const TextStyle(
                 color: Colors.white, fontWeight: FontWeight.bold)),
         children: children.map((child) {
-          // Logika mencocokkan route aktif untuk highlight menu
           bool isChildActive = false;
           if (child == 'Divisi')
             isChildActive = currentRoute == 'Manajemen Divisi';
