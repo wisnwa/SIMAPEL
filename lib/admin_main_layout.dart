@@ -1,3 +1,4 @@
+import 'dart:convert'; // Tambahan untuk konversi Base64
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:simapel/dahsboard_screen.dart';
@@ -60,12 +61,9 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     super.dispose();
   }
 
-  // FIXED: Fungsi navigasi pusat yang mendukung ID opsional
   void navigateTo(String route, {String? id}) {
     setState(() {
       currentRoute = route;
-      // Simpan ID jika ada (seperti saat klik 'Lihat Detail' di ManageUserScreen)
-      // Reset ID jika pindah ke menu utama lainnya agar tidak tertinggal data lama
       selectedUserId = id;
 
       if (isMobileDrawerOpen) _closeMobileDrawer();
@@ -194,6 +192,7 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     );
   }
 
+  // UPDATED: Sekarang mendukung Foto Base64
   Widget _buildProfileArea({required bool isMobile}) {
     return InkWell(
       onTap: () => navigateTo('Profile'),
@@ -205,10 +204,18 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
             CircleAvatar(
               radius: 18,
               backgroundColor: const Color(0xFF0066B3),
-              child: Text(
-                adminData?['nama']?[0].toUpperCase() ?? "A",
-                style: const TextStyle(color: Colors.white, fontSize: 14),
-              ),
+              // LOGIKA BASE64: Jika ada data foto, render menggunakan MemoryImage
+              backgroundImage: (adminData?['photoBase64'] != null &&
+                      adminData?['photoBase64'] != "")
+                  ? MemoryImage(base64Decode(adminData?['photoBase64']))
+                  : null,
+              child: (adminData?['photoBase64'] == null ||
+                      adminData?['photoBase64'] == "")
+                  ? Text(
+                      adminData?['nama']?[0].toUpperCase() ?? "A",
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                    )
+                  : null,
             ),
             if (!isMobile) ...[
               const SizedBox(width: 12),
@@ -305,21 +312,14 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
         return ManageUserScreen(onNavigate: navigateTo);
       case 'Create User':
         return CreateUserScreen(onNavigate: navigateTo);
-
       case 'Detail User':
         return DetailUserScreen(
             onNavigate: navigateTo, userId: selectedUserId ?? "");
-
       case 'Permohonan Magang':
         return ManagePermohonanScreen(onNavigate: navigateTo);
-
-      // FIXED: Bagian ini sekarang menggunakan selectedUserId yang dioper dari List
       case 'Detail Permohonan':
         return DetailPermohonanScreen(
-            onNavigate: navigateTo,
-            submissionId: selectedUserId // Menghubungkan ID yang dipilih
-            );
-
+            onNavigate: navigateTo, submissionId: selectedUserId);
       default:
         return const DashboardScreen();
     }

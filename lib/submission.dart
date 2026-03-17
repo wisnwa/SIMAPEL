@@ -1,5 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:simapel/landing_page.dart';
 
 class FormPengajuanMagang extends StatefulWidget {
@@ -12,19 +15,47 @@ class FormPengajuanMagang extends StatefulWidget {
 class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
   final _namaController = TextEditingController();
   final _kampusController = TextEditingController();
-  // SEKARANG: Hanya menggunakan satu controller untuk periode magang
   final _periodeController = TextEditingController();
   final _telpController = TextEditingController();
   final _emailController = TextEditingController();
   final _dosenController = TextEditingController();
 
+  // Controller baru untuk Link Google Drive
+  final _driveLinkController = TextEditingController();
+
   String? _selectedDivisiId;
   bool _isSaving = false;
+
+  // State untuk menyimpan data Foto
+  String? _base64Foto;
+  String? _namaFileFoto;
 
   static const Color primaryBlue = Color(0xFF0067AC);
   bool get _isMobile => MediaQuery.of(context).size.width < 700;
 
-  // ── Date Range Picker (Logika Create User) ─────────────────────────────
+  // ── Logika Ambil Foto & Konversi ke Base64 ───────────────────────────
+  Future<void> _ambilFoto() async {
+    try {
+      final ImagePicker picker = ImagePicker();
+      final XFile? image = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality:
+            50, // Kompresi agar ukuran string Base64 tidak overload (limit Firestore 1MB)
+      );
+
+      if (image != null) {
+        final bytes = await image.readAsBytes();
+        setState(() {
+          _base64Foto = base64Encode(bytes);
+          _namaFileFoto = image.name;
+        });
+      }
+    } catch (e) {
+      debugPrint("Error picking image: $e");
+    }
+  }
+
+  // ── Date Range Picker ────────────────────────────────────────────────
   Future<void> _selectDateRange(BuildContext ctx) async {
     DateTimeRange? picked = await showDateRangePicker(
       context: ctx,
@@ -56,12 +87,14 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
       _telpController,
       _emailController,
       _dosenController,
+      _driveLinkController, // Tambahkan dalam validasi
     ];
 
-    if (fields.any((c) => c.text.trim().isEmpty) || _selectedDivisiId == null) {
+    if (fields.any((c) => c.text.trim().isEmpty) ||
+        _selectedDivisiId == null ||
+        _base64Foto == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text(
-            'Harap isi semua informasi formulir (termasuk pilihan Divisi)!'),
+        content: Text('Harap isi semua informasi dan lampirkan Foto Diri!'),
         backgroundColor: Colors.red,
       ));
       return;
@@ -73,15 +106,14 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
         'asalKampus': _kampusController.text.trim(),
         'createdAt': FieldValue.serverTimestamp(),
         'direviewPada': null,
-        'docUrl': 'Surat Pengantar',
+        'docUrl': _driveLinkController.text.trim(), // Link Google Drive
         'email': _emailController.text.trim(),
         'idDivisi': _selectedDivisiId,
         'namaDosen': _dosenController.text.trim(),
         'nama': _namaController.text.trim(),
         'noTelpWA': _telpController.text.trim(),
-        // SEKARANG: Disimpan dalam satu field sesuai permintaan
         'periodeMagang': _periodeController.text,
-        'photoUrl': '${_namaController.text.trim()}.jpg',
+        'photoBase64': _base64Foto, // Menyimpan file dalam bentuk string Base64
         'status': 'pending',
       });
 
@@ -106,8 +138,11 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
     _telpController.clear();
     _emailController.clear();
     _dosenController.clear();
+    _driveLinkController.clear();
     setState(() {
       _selectedDivisiId = null;
+      _base64Foto = null;
+      _namaFileFoto = null;
     });
   }
 
@@ -121,64 +156,30 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
         child: Container(
           padding: const EdgeInsets.all(28),
           constraints: const BoxConstraints(maxWidth: 500),
-          child: _isMobile
-              ? Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.check_circle, color: Colors.green, size: 72),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Pengajuan Magang Berhasil! Silakan menunggu konfirmasi dari kami. Status pengajuan dapat dicek pada menu Tracking Pengajuan Magang. Terima kasih.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, height: 1.6),
-                  ),
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryBlue,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      child: const Text('Kembali',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600)),
-                    ),
-                  ),
-                ])
-              : Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.check_circle,
-                      color: Colors.green, size: 100),
-                  const SizedBox(width: 24),
-                  Expanded(
-                      child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                        const Text(
-                          'Pengajuan Magang Berhasil! Silakan menunggu konfirmasi dari kami. Status pengajuan dapat dicek pada menu Tracking Pengajuan Magang. Terima kasih.',
-                          style: TextStyle(fontSize: 15, height: 1.6),
-                        ),
-                        const SizedBox(height: 20),
-                        Center(
-                          child: SizedBox(
-                            width: 130,
-                            child: ElevatedButton(
-                              onPressed: () => Navigator.pop(context),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: primaryBlue,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8)),
-                              ),
-                              child: const Text('Kembali',
-                                  style: TextStyle(color: Colors.white)),
-                            ),
-                          ),
-                        ),
-                      ])),
-                ]),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.check_circle, color: Colors.green, size: 72),
+            const SizedBox(height: 20),
+            const Text(
+              'Pengajuan Magang Berhasil! Silakan menunggu konfirmasi dari kami. Terima kasih.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, height: 1.6),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryBlue,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: const Text('Kembali',
+                    style: TextStyle(color: Colors.white)),
+              ),
+            ),
+          ]),
         ),
       ),
     );
@@ -197,15 +198,12 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
             Center(
               child: Opacity(
                 opacity: 0.07,
-                child: Image.asset('assets/gambar/gambar_2.png', width: 340),
+                child: Image.asset('assets/gambar/gambar_2.png',
+                    width: 340,
+                    errorBuilder: (c, e, s) => const Icon(Icons.business,
+                        size: 100, color: Colors.grey)),
               ),
             ),
-            if (!_isMobile)
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: Image.asset('assets/gambar/gambar_3.png', width: 220),
-              ),
             SingleChildScrollView(
               padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 28),
               child: Center(
@@ -227,7 +225,6 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                         const SizedBox(height: 8),
                         _buildSectionTitle('Periode Magang'),
                         const SizedBox(height: 12),
-                        // UI GANTI: Menjadi satu field saja
                         _buildField(
                             'Pilih Periode Magang *', _periodeController,
                             isDate: true,
@@ -237,35 +234,31 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                         const SizedBox(height: 8),
                         _buildSectionTitle('Kontak & Divisi'),
                         const SizedBox(height: 12),
-                        _isMobile
-                            ? Column(children: [
-                                _buildField('No. Telp / WA *', _telpController,
+                        if (_isMobile) ...[
+                          _buildField('No. Telp / WA *', _telpController,
+                              hint: '08xx-xxxx-xxxx',
+                              icon: Icons.phone_outlined,
+                              keyboardType: TextInputType.phone),
+                          _buildField('Email *', _emailController,
+                              hint: 'nama@email.com',
+                              icon: Icons.email_outlined,
+                              keyboardType: TextInputType.emailAddress),
+                        ] else ...[
+                          Row(children: [
+                            Expanded(
+                                child: _buildField(
+                                    'No. Telp / WA *', _telpController,
                                     hint: '08xx-xxxx-xxxx',
                                     icon: Icons.phone_outlined,
-                                    keyboardType: TextInputType.phone),
-                                _buildField('Email *', _emailController,
+                                    keyboardType: TextInputType.phone)),
+                            const SizedBox(width: 16),
+                            Expanded(
+                                child: _buildField('Email *', _emailController,
                                     hint: 'nama@email.com',
                                     icon: Icons.email_outlined,
-                                    keyboardType: TextInputType.emailAddress),
-                              ])
-                            : Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                    Expanded(
-                                        child: _buildField(
-                                            'No. Telp / WA *', _telpController,
-                                            hint: '08xx-xxxx-xxxx',
-                                            icon: Icons.phone_outlined,
-                                            keyboardType: TextInputType.phone)),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                        child: _buildField(
-                                            'Email *', _emailController,
-                                            hint: 'nama@email.com',
-                                            icon: Icons.email_outlined,
-                                            keyboardType:
-                                                TextInputType.emailAddress)),
-                                  ]),
+                                    keyboardType: TextInputType.emailAddress)),
+                          ]),
+                        ],
 
                         _buildDivisiDropdownField(),
 
@@ -277,11 +270,22 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                         const SizedBox(height: 8),
                         _buildSectionTitle('Dokumen'),
                         const SizedBox(height: 12),
-                        _buildFileUploadField('Surat Pengantar / Dokumen *',
-                            Icons.description_outlined),
+
+                        // SEKARANG: Input Link Google Drive
+                        _buildField('Link Google Drive (Surat Pengantar) *',
+                            _driveLinkController,
+                            hint: 'Paste link sharing Google Drive di sini',
+                            icon: Icons.link_rounded),
+
                         const SizedBox(height: 12),
+
+                        // SEKARANG: Input Foto (Base64)
                         _buildFileUploadField(
-                            'Foto Diri *', Icons.photo_camera_outlined),
+                          'Foto Diri *',
+                          Icons.photo_camera_outlined,
+                          onTap: _ambilFoto,
+                          fileName: _namaFileFoto,
+                        ),
 
                         const SizedBox(height: 36),
                         SizedBox(
@@ -295,7 +299,6 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                                   primaryBlue.withOpacity(0.6),
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10)),
-                              elevation: 2,
                             ),
                             child: _isSaving
                                 ? const SizedBox(
@@ -306,9 +309,7 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                                 : const Text('AJUKAN SEKARANG',
                                     style: TextStyle(
                                         color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
-                                        letterSpacing: 0.8)),
+                                        fontWeight: FontWeight.bold)),
                           ),
                         ),
                         const SizedBox(height: 24),
@@ -323,59 +324,30 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
     );
   }
 
-  // ── UI Components (Header, SectionTitle, etc) ──────────────────────────
+  // ── UI Helper Widgets ────────────────────────────────────────────────
+
   Widget _buildHeader() {
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: _isMobile ? 16 : 24,
-        vertical: _isMobile ? 10 : 12,
-      ),
+          horizontal: _isMobile ? 16 : 24, vertical: _isMobile ? 10 : 12),
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Colors.black12)),
-      ),
-      child: _isMobile
-          ? Row(children: [
-              Image.asset('assets/gambar/gambar_1.png', height: 32),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text('FORM PENGAJUAN MAGANG',
-                    textAlign: TextAlign.center,
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-              ),
-              const SizedBox(width: 6),
-              _menuUtamaBtn(compact: true),
-            ])
-          : Row(children: [
-              Image.asset('assets/gambar/gambar_1.png', height: 40),
-              const Expanded(
-                child: Text('FORM PENGAJUAN MAGANG',
-                    textAlign: TextAlign.center,
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-              ),
-              _menuUtamaBtn(compact: false),
-            ]),
-    );
-  }
-
-  Widget _menuUtamaBtn({required bool compact}) {
-    return ElevatedButton(
-      onPressed: () => Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const LandingPage()),
-        (route) => false,
-      ),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.lightBlue[300],
-        foregroundColor: Colors.black,
-        padding: compact
-            ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
-            : const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-      child: Text('Menu Utama', style: TextStyle(fontSize: compact ? 12 : 14)),
+          color: Colors.white,
+          border: Border(bottom: BorderSide(color: Colors.black12))),
+      child: Row(children: [
+        const Icon(Icons.description, color: primaryBlue, size: 30),
+        const Expanded(
+            child: Text('FORM PENGAJUAN MAGANG',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+        ElevatedButton(
+          onPressed: () => Navigator.pushReplacement(
+              context, MaterialPageRoute(builder: (_) => const LandingPage())),
+          style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.lightBlue[300],
+              foregroundColor: Colors.black),
+          child: const Text('Menu Utama'),
+        )
+      ]),
     );
   }
 
@@ -391,6 +363,50 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
           decoration: BoxDecoration(
               color: primaryBlue, borderRadius: BorderRadius.circular(2))),
     ]);
+  }
+
+  Widget _buildField(String label, TextEditingController ctrl,
+      {bool isDate = false,
+      String? hint,
+      IconData? icon,
+      TextInputType? keyboardType}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label,
+            style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF1E2B3C))),
+        const SizedBox(height: 6),
+        TextField(
+          controller: ctrl,
+          readOnly: isDate,
+          keyboardType: keyboardType,
+          onTap: isDate ? () => _selectDateRange(context) : null,
+          style: const TextStyle(fontSize: 13),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF9BA5B2)),
+            isDense: true,
+            prefixIcon: icon != null
+                ? Icon(icon, size: 18, color: const Color(0xFF6B7A8D))
+                : null,
+            filled: true,
+            fillColor: const Color(0xFFFAFBFC),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFDDE3EE))),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFDDE3EE))),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: primaryBlue, width: 1.5)),
+          ),
+        ),
+      ]),
+    );
   }
 
   Widget _buildDivisiDropdownField() {
@@ -409,49 +425,26 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
               stream:
                   FirebaseFirestore.instance.collection('divisi').snapshots(),
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                      child: LinearProgressIndicator(color: primaryBlue));
-                }
-                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                  return const Text('Tidak ada data divisi',
-                      style: TextStyle(color: Colors.red));
-                }
+                if (!snapshot.hasData) return const LinearProgressIndicator();
                 return DropdownButtonFormField<String>(
                   value: _selectedDivisiId,
-                  hint: const Text('contoh: IT, HRD, Keuangan',
-                      style: TextStyle(fontSize: 13, color: Color(0xFF9BA5B2))),
-                  icon: const Icon(Icons.arrow_drop_down,
-                      color: Color(0xFF6B7A8D)),
+                  items: snapshot.data!.docs
+                      .map((doc) => DropdownMenuItem(
+                          value: doc.id,
+                          child: Text(doc['namaDivisi'] ?? '',
+                              style: const TextStyle(fontSize: 13))))
+                      .toList(),
+                  onChanged: (val) => setState(() => _selectedDivisiId = val),
                   decoration: InputDecoration(
                     isDense: true,
                     prefixIcon: const Icon(Icons.business_outlined,
                         size: 18, color: Color(0xFF6B7A8D)),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 13),
                     filled: true,
                     fillColor: const Color(0xFFFAFBFC),
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                         borderSide: const BorderSide(color: Color(0xFFDDE3EE))),
-                    enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFFDDE3EE))),
-                    focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide:
-                            const BorderSide(color: primaryBlue, width: 1.5)),
                   ),
-                  items: snapshot.data!.docs.map((doc) {
-                    return DropdownMenuItem<String>(
-                      value: doc.id,
-                      child: Text(doc['namaDivisi'] ?? '',
-                          style: const TextStyle(fontSize: 13)),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    setState(() => _selectedDivisiId = val);
-                  },
                 );
               }),
         ],
@@ -459,62 +452,8 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
     );
   }
 
-  Widget _buildField(
-    String label,
-    TextEditingController ctrl, {
-    bool isDate = false,
-    String? hint,
-    IconData? icon,
-    TextInputType? keyboardType,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label,
-            style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1E2B3C))),
-        const SizedBox(height: 6),
-        TextField(
-          controller: ctrl,
-          readOnly: isDate,
-          keyboardType: keyboardType,
-          onTap: isDate
-              ? () => _selectDateRange(context)
-              : null, // GANTI: Panggil Range Picker
-          style: const TextStyle(fontSize: 13),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF9BA5B2)),
-            isDense: true,
-            prefixIcon: icon != null
-                ? Icon(icon, size: 18, color: const Color(0xFF6B7A8D))
-                : null,
-            suffixIcon: isDate
-                ? const Icon(Icons.calendar_month,
-                    size: 18, color: Color(0xFF6B7A8D))
-                : null,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            filled: true,
-            fillColor: const Color(0xFFFAFBFC),
-            border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFFDDE3EE))),
-            enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: Color(0xFFDDE3EE))),
-            focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: primaryBlue, width: 1.5)),
-          ),
-        ),
-      ]),
-    );
-  }
-
-  Widget _buildFileUploadField(String label, IconData icon) {
+  Widget _buildFileUploadField(String label, IconData icon,
+      {VoidCallback? onTap, String? fileName}) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(label,
           style: const TextStyle(
@@ -523,7 +462,7 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
               color: Color(0xFF1E2B3C))),
       const SizedBox(height: 8),
       InkWell(
-        onTap: () {},
+        onTap: onTap,
         borderRadius: BorderRadius.circular(10),
         child: Container(
           width: double.infinity,
@@ -531,26 +470,29 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
           decoration: BoxDecoration(
             color: const Color(0xFFF5F6FA),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFDDE3EE)),
+            border: Border.all(
+                color:
+                    fileName != null ? primaryBlue : const Color(0xFFDDE3EE)),
           ),
           child: Row(children: [
             Icon(icon, size: 20, color: primaryBlue),
             const SizedBox(width: 12),
-            const Expanded(
-              child: Text('Klik untuk pilih file...',
-                  style: TextStyle(fontSize: 13, color: Color(0xFF6B7A8D))),
-            ),
+            Expanded(
+                child: Text(fileName ?? 'Klik untuk pilih foto...',
+                    style: TextStyle(
+                        fontSize: 13,
+                        color: fileName != null
+                            ? Colors.black87
+                            : const Color(0xFF6B7A8D)))),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(
-                color: primaryBlue.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: primaryBlue.withOpacity(0.3)),
-              ),
-              child: const Text('Pilih File',
-                  style: TextStyle(
+                  color: primaryBlue.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(6)),
+              child: Text(fileName != null ? 'Terpilih' : 'Pilih File',
+                  style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.bold,
                       color: primaryBlue)),
             ),
           ]),
@@ -567,6 +509,7 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
     _telpController.dispose();
     _emailController.dispose();
     _dosenController.dispose();
+    _driveLinkController.dispose();
     super.dispose();
   }
 }

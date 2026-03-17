@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -77,37 +78,63 @@ class AgendaItem {
 
   // ── Konversi dari Firestore Document ────────────────────────────────────
   factory AgendaItem.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
-    return AgendaItem(
-      id: doc.id,
-      judul: data['judul'] as String? ?? '',
-      deskripsi: data['deskripsi'] as String?,
-      // Firestore menyimpan tanggal sebagai Timestamp
-      tanggal: (data['tanggal'] as Timestamp).toDate(),
-      jam: data['jam'] as String? ?? '00:00',
-      jamSelesai: data['jamSelesai'] as String?,
-      tipe: TipeAgenda.values.firstWhere(
-        (e) => e.name == data['tipe'],
-        orElse: () => TipeAgenda.lainnya,
-      ),
-      aktif: data['aktif'] as bool? ?? true,
-    );
+    try {
+      final data = doc.data() as Map<String, dynamic>;
+      // Timestamp bisa null jika dokumen rusak — fallback ke hari ini
+      DateTime tanggal;
+      final ts = data['tanggal'];
+      if (ts is Timestamp) {
+        tanggal = ts.toDate();
+      } else {
+        tanggal = DateTime.now();
+      }
+      return AgendaItem(
+        id: doc.id,
+        judul: (data['judul'] as String?) ?? '',
+        deskripsi: data['deskripsi'] as String?,
+        tanggal: tanggal,
+        jam: (data['jam'] as String?) ?? '00:00',
+        jamSelesai: data['jamSelesai'] as String?,
+        tipe: TipeAgenda.values.firstWhere(
+          (e) => e.name == (data['tipe'] as String?),
+          orElse: () => TipeAgenda.lainnya,
+        ),
+        aktif: (data['aktif'] as bool?) ?? true,
+      );
+    } catch (e) {
+      debugPrint('fromFirestore error on doc \${doc.id}: \$e');
+      // Return item placeholder agar satu dokumen rusak tidak crash seluruh list
+      return AgendaItem(
+        id: doc.id,
+        judul: '[Data tidak valid]',
+        tanggal: DateTime.now(),
+        jam: '00:00',
+        tipe: TipeAgenda.lainnya,
+        aktif: false,
+      );
+    }
   }
 
   // ── Konversi ke Map untuk Firestore ─────────────────────────────────────
+  // Field nullable TIDAK dimasukkan jika null agar tidak ada nilai null
+  // eksplisit di Firestore yang bisa menyebabkan cast error saat dibaca.
   Map<String, dynamic> toFirestore() {
-    return {
+    final map = <String, dynamic>{
       'judul': judul,
-      'deskripsi': deskripsi,
-      // Simpan sebagai Timestamp agar bisa di-query range
       'tanggal': Timestamp.fromDate(
         DateTime(tanggal.year, tanggal.month, tanggal.day),
       ),
       'jam': jam,
-      'jamSelesai': jamSelesai,
-      'tipe': tipe.name, // simpan nama enum: "meeting", "tugas", dst.
+      'tipe': tipe.name,
       'aktif': aktif,
     };
+    if (deskripsi != null && deskripsi!.isNotEmpty) {
+      map['deskripsi'] = deskripsi;
+    }
+    if (jamSelesai != null && jamSelesai!.isNotEmpty) {
+      map['jamSelesai'] = jamSelesai;
+    }
+    return map;
   }
 }
 
@@ -116,15 +143,33 @@ class AgendaItem {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class AgendaService {
-  static final _col = FirebaseFirestore.instance.collection('agendas');
+  static final _db = FirebaseFirestore.instance;
+  static CollectionReference get _col => _db.collection('agendas');
 
-  /// Stream realtime semua agenda aktif, diurutkan berdasarkan tanggal
+  /// Aktifkan offline persistence — panggil sekali di main() sebelum runApp().
+  /// Dengan ini data tetap terbaca dari cache lokal saat restart / offline.
+  static void enableOffline() {
+    _db.settings = const Settings(
+      persistenceEnabled: true, // cache lokal di device
+      cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+    );
+  }
+
+  /// Stream realtime semua agenda aktif.
+  /// Sorting dilakukan di sisi Dart agar tidak perlu Composite Index Firestore.
   static Stream<List<AgendaItem>> streamAll() {
-    return _col
-        .where('aktif', isEqualTo: true)
-        .orderBy('tanggal')
-        .snapshots()
-        .map((snap) => snap.docs.map(AgendaItem.fromFirestore).toList());
+    return _col.where('aktif', isEqualTo: true).snapshots().map((snap) {
+      final items = <AgendaItem>[];
+      for (final doc in snap.docs) {
+        try {
+          items.add(AgendaItem.fromFirestore(doc));
+        } catch (e) {
+          debugPrint('Skip doc \${doc.id}: \$e');
+        }
+      }
+      items.sort((a, b) => a.tanggal.compareTo(b.tanggal));
+      return items;
+    });
   }
 
   /// Tambah agenda baru — Firestore akan generate ID otomatis
@@ -168,6 +213,7 @@ class _AgendaScreenState extends State<AgendaScreen>
   // ── List lokal yang di-sync dari Firestore via Stream ────────────────────
   List<AgendaItem> _agendaList = [];
   bool _isLoading = true;
+  StreamSubscription<List<AgendaItem>>? _agendaSub;
 
   // ── Warna tema ───────────────────────────────────────────────────────────
   static const Color primaryBlue = Color(0xFF0066B3);
@@ -211,8 +257,12 @@ class _AgendaScreenState extends State<AgendaScreen>
     _tabController
         .addListener(() => setState(() => _viewMode = _tabController.index));
 
+    // ── Aktifkan offline cache sebelum subscribe ─────────────────────────
+    // Harus dipanggil sebelum query pertama agar cache lokal aktif.
+    AgendaService.enableOffline();
+
     // ── Subscribe ke Firestore stream ────────────────────────────────────
-    AgendaService.streamAll().listen(
+    _agendaSub = AgendaService.streamAll().listen(
       (items) {
         if (mounted) {
           setState(() {
@@ -221,7 +271,8 @@ class _AgendaScreenState extends State<AgendaScreen>
           });
         }
       },
-      onError: (_) {
+      onError: (e) {
+        debugPrint('Firestore stream error: $e');
         if (mounted) setState(() => _isLoading = false);
       },
     );
@@ -229,6 +280,7 @@ class _AgendaScreenState extends State<AgendaScreen>
 
   @override
   void dispose() {
+    _agendaSub?.cancel();
     _tabController.dispose();
     super.dispose();
   }

@@ -1,3 +1,4 @@
+import 'dart:convert'; // Tambahan untuk memproses Base64
 import 'package:flutter/material.dart';
 
 class ProfileAdminScreen extends StatelessWidget {
@@ -26,15 +27,24 @@ class ProfileAdminScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(32),
                 child: Column(
                   children: [
+                    // --- BAGIAN FOTO PROFIL (FIXED) ---
                     CircleAvatar(
                       radius: 50,
                       backgroundColor: const Color(0xFF0066B3),
-                      child: Text(
-                        userData!['nama']?[0].toUpperCase() ?? "?",
-                        style:
-                            const TextStyle(fontSize: 32, color: Colors.white),
-                      ),
+                      backgroundImage: (userData!['photoBase64'] != null &&
+                              userData!['photoBase64'] != "")
+                          ? MemoryImage(base64Decode(userData!['photoBase64']))
+                          : null,
+                      child: (userData!['photoBase64'] == null ||
+                              userData!['photoBase64'] == "")
+                          ? Text(
+                              userData!['nama']?[0].toUpperCase() ?? "?",
+                              style: const TextStyle(
+                                  fontSize: 32, color: Colors.white),
+                            )
+                          : null,
                     ),
+                    // ----------------------------------
                     const SizedBox(height: 16),
                     Text(
                       userData!['nama'] ?? "Admin",

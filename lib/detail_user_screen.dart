@@ -1,29 +1,42 @@
+import 'dart:convert'; // Untuk decode Base64
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart'; // Pastikan package ini ada di pubspec.yaml
 
 class DetailUserScreen extends StatelessWidget {
   final Function(String) onNavigate;
-  final String userId; // Menggunakan ID untuk sinkronisasi database
+  final String userId;
 
   const DetailUserScreen(
       {Key? key, required this.onNavigate, required this.userId})
       : super(key: key);
 
-  // Helper untuk memformat Timestamp Firestore ke String
-  String _formatDate(dynamic date) {
-    if (date == null) return "-";
-    if (date is Timestamp) {
-      DateTime dt = date.toDate();
-      return DateFormat('dd MMM yyyy').format(dt);
+  // --- FUNGSI BUKA LINK GOOGLE DRIVE ---
+  Future<void> _openDriveLink(BuildContext context, String? url) async {
+    if (url == null || url.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text("Link tidak tersedia"),
+            backgroundColor: Colors.orange),
+      );
+      return;
     }
-    return date.toString();
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text("Tidak dapat membuka link: $url"),
+            backgroundColor: Colors.red),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<DocumentSnapshot>(
-      // Mengambil data secara real-time dari Firestore
       stream: FirebaseFirestore.instance
           .collection('users')
           .doc(userId)
@@ -38,7 +51,6 @@ class DetailUserScreen extends StatelessWidget {
           return const Center(child: Text("Data user tidak ditemukan"));
         }
 
-        // Data terbaru dari database
         var userData = snapshot.data!.data() as Map<String, dynamic>;
 
         return ListView(
@@ -60,25 +72,29 @@ class DetailUserScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(40),
               decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(15),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Colors.grey.withOpacity(0.1), blurRadius: 10)
-                  ]),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(15),
+                boxShadow: [
+                  BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10)
+                ],
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Profil Foto
+                  // --- PROFIL FOTO (Base64 Decoder) ---
                   Center(
                     child: CircleAvatar(
-                      radius: 50,
+                      radius: 60,
                       backgroundColor: Colors.grey[200],
-                      backgroundImage: NetworkImage(userData['photoUrl'] !=
-                                  null &&
-                              userData['photoUrl'] != ""
-                          ? userData['photoUrl']
-                          : "https://ui-avatars.com/api/?name=${userData['nama']}&size=150&background=0066B3&color=fff"),
+                      backgroundImage: (userData['photoBase64'] != null &&
+                              userData['photoBase64'] != "")
+                          ? MemoryImage(base64Decode(userData['photoBase64']))
+                          : null,
+                      child: (userData['photoBase64'] == null ||
+                              userData['photoBase64'] == "")
+                          ? const Icon(Icons.person,
+                              size: 60, color: Colors.grey)
+                          : null,
                     ),
                   ),
                   const SizedBox(height: 30),
@@ -101,7 +117,6 @@ class DetailUserScreen extends StatelessWidget {
                   _buildReadOnlyField("Email", userData['email'] ?? "-"),
                   const SizedBox(height: 25),
 
-                  // Memanggil helper khusus untuk menampilkan Nama Divisi secara sinkron
                   _buildDivisiField(userData['idDivisi']),
                   const SizedBox(height: 25),
 
@@ -114,16 +129,14 @@ class DetailUserScreen extends StatelessWidget {
                           TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
                   const SizedBox(height: 10),
 
-                  // Logika Tombol Dokumen
+                  // --- LOGIKA TOMBOL DOKUMEN (Link Drive) ---
                   userData['docUrl'] != null && userData['docUrl'] != ""
                       ? OutlinedButton.icon(
-                          onPressed: () {
-                            debugPrint(
-                                "Membuka dokumen: ${userData['docUrl']}");
-                          },
-                          icon: const Icon(Icons.insert_drive_file,
-                              color: Color(0xFF0066B3)),
-                          label: const Text("Lihat Dokumen Terlampir",
+                          onPressed: () =>
+                              _openDriveLink(context, userData['docUrl']),
+                          icon:
+                              const Icon(Icons.link, color: Color(0xFF0066B3)),
+                          label: const Text("Buka Link Google Drive",
                               style: TextStyle(color: Color(0xFF0066B3))),
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(
@@ -133,7 +146,7 @@ class DetailUserScreen extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(8)),
                           ),
                         )
-                      : const Text("Tidak ada dokumen yang diunggah",
+                      : const Text("Tidak ada link dokumen yang tersedia",
                           style: TextStyle(color: Colors.grey)),
                 ],
               ),
@@ -144,7 +157,6 @@ class DetailUserScreen extends StatelessWidget {
     );
   }
 
-  // Widget khusus untuk detail (Read Only) - UI TETAP SAMA
   Widget _buildReadOnlyField(String label, String value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,7 +182,6 @@ class DetailUserScreen extends StatelessWidget {
     );
   }
 
-  // Helper untuk sinkronisasi Nama Divisi berdasarkan ID
   Widget _buildDivisiField(String? idDivisi) {
     if (idDivisi == null || idDivisi == "-") {
       return _buildReadOnlyField("Divisi", "-");

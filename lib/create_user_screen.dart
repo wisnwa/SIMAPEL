@@ -1,5 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:file_picker/file_picker.dart';
 
 class CreateUserScreen extends StatefulWidget {
   final Function(String) onNavigate;
@@ -14,16 +17,19 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
   bool isUserRole = true; // TRUE = User (Pemagang), FALSE = Admin
   bool _isLoading = false;
 
-  // Controllers untuk input teks
+  // Controllers
   final TextEditingController _namaController = TextEditingController();
   final TextEditingController _telpController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _kampusController = TextEditingController();
   final TextEditingController _dateController = TextEditingController();
   final TextEditingController _dosenController = TextEditingController();
+  final TextEditingController _driveController =
+      TextEditingController(); // Controller Link Drive
 
-  // Variabel penampung ID Divisi dari Firestore
   String? _selectedDivisiId;
+  String? _photoBase64; // Penampung String Foto
+  String? _fileName; // Penampung Nama File Foto
 
   @override
   void dispose() {
@@ -33,27 +39,46 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
     _kampusController.dispose();
     _dateController.dispose();
     _dosenController.dispose();
+    _driveController.dispose();
     super.dispose();
   }
 
-  // ── LOGIKA SAVE DATA DENGAN AUTO-PASSWORD DARI NO WA ───────────────────
+  // --- LOGIKA PICK FOTO & CONVERT KE BASE64 ---
+  Future<void> _pickImage() async {
+    FilePickerResult? result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      allowMultiple: false,
+    );
+
+    if (result != null) {
+      Uint8List? fileBytes = result.files.first.bytes;
+      String fileName = result.files.first.name;
+
+      if (fileBytes != null) {
+        setState(() {
+          _photoBase64 = base64Encode(fileBytes);
+          _fileName = fileName;
+        });
+        _showSnackBar("Foto berhasil dipilih: $fileName", Colors.green);
+      }
+    }
+  }
+
+  // --- LOGIKA CREATE USER ---
   Future<void> _createUser() async {
-    // Validasi dasar
     if (_namaController.text.trim().isEmpty ||
         _emailController.text.trim().isEmpty) {
       _showSnackBar("Nama Lengkap dan Email tidak boleh kosong!", Colors.red);
       return;
     }
 
-    // Validasi No Telp (Penting karena digunakan sebagai Password)
     if (_telpController.text.trim().isEmpty) {
-      _showSnackBar("Nomor WA tidak boleh kosong (digunakan sebagai password)!",
-          Colors.red);
+      _showSnackBar("Nomor WA wajib diisi sebagai", Colors.red);
       return;
     }
 
     if (isUserRole && _selectedDivisiId == null) {
-      _showSnackBar("Silakan pilih divisi terlebih dahulu!", Colors.orange);
+      _showSnackBar("Silakan pilih divisi!", Colors.orange);
       return;
     }
 
@@ -62,41 +87,31 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
     try {
       final String prefix = isUserRole ? "user" : "admin";
 
-      // 1. Ambil semua dokumen dengan role yang sama untuk generate ID custom
       final snapshot = await FirebaseFirestore.instance
           .collection('users')
           .where('role', isEqualTo: isUserRole ? "User" : "Admin")
           .get();
 
       int lastNumber = 0;
-
-      // 2. Cari angka tertinggi dari ID yang sudah ada (user_001, user_005, dst)
-      if (snapshot.docs.isNotEmpty) {
-        for (var doc in snapshot.docs) {
-          String docId = doc.id;
-          if (docId.contains('_')) {
-            int currentNum = int.tryParse(docId.split('_')[1]) ?? 0;
-            if (currentNum > lastNumber) {
-              lastNumber = currentNum;
-            }
-          }
+      for (var doc in snapshot.docs) {
+        String docId = doc.id;
+        if (docId.contains('_')) {
+          int currentNum = int.tryParse(docId.split('_')[1]) ?? 0;
+          if (currentNum > lastNumber) lastNumber = currentNum;
         }
       }
 
-      // 3. Tentukan nomor baru (Angka tertinggi + 1)
-      int nextNumber = lastNumber + 1;
-      String formattedNumber = nextNumber.toString().padLeft(3, '0');
-      String customDocId = "${prefix}_$formattedNumber";
+      String customDocId =
+          "${prefix}_${(lastNumber + 1).toString().padLeft(3, '0')}";
 
-      // 4. Susun Data
       Map<String, dynamic> userData = {
         'nama': _namaController.text.trim(),
         'noTelpWA': _telpController.text.trim(),
         'email': _emailController.text.trim(),
-        'password':
-            _telpController.text.trim(), // LOGIKA BARU: Password = No WA
+        'password': _telpController.text.trim(),
         'role': isUserRole ? "User" : "Admin",
         'createdAt': FieldValue.serverTimestamp(),
+        'photoBase64': _photoBase64, // Simpan Foto Base64
       };
 
       if (isUserRole) {
@@ -105,11 +120,11 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
           'periodeMagang': _dateController.text,
           'idDivisi': _selectedDivisiId,
           'namaDosen': _dosenController.text.trim(),
+          'docUrl': _driveController.text.trim(), // Simpan Link Drive
           'status': 'Aktif',
         });
       }
 
-      // 5. Simpan ke Firestore
       await FirebaseFirestore.instance
           .collection('users')
           .doc(customDocId)
@@ -117,8 +132,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
 
       if (mounted) {
         _showSnackBar(
-            "Sukses! Akun $customDocId berhasil dibuat dengan password sesuai No. WA.",
-            Colors.green);
+            "Sukses! Akun $customDocId berhasil dibuat.", Colors.green);
         widget.onNavigate('Manajemen User');
       }
     } catch (e) {
@@ -137,101 +151,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
     );
   }
 
-  // ── DROPDOWN DIVISI REAL-TIME DARI FIRESTORE ───────────────────────────
-  Widget _buildDivisiDropdown() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text("Pilih Divisi *",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
-        const SizedBox(height: 10),
-        StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance.collection('divisi').snapshots(),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const LinearProgressIndicator(color: Color(0xFF0066B3));
-            }
-            if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-              return const Text("Data divisi belum tersedia di database.",
-                  style: TextStyle(color: Colors.red, fontSize: 14));
-            }
-
-            return DropdownButtonFormField<String>(
-              value: _selectedDivisiId,
-              hint: const Text("Pilih Divisi"),
-              icon: const Icon(Icons.business_center, color: Color(0xFF0066B3)),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: Colors.white,
-                border: _outlineBorder(),
-                enabledBorder: _outlineBorder(),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-              ),
-              items: snapshot.data!.docs.map((doc) {
-                return DropdownMenuItem<String>(
-                  value: doc.id,
-                  child: Text(doc['namaDivisi'] ?? 'Tanpa Nama'),
-                );
-              }).toList(),
-              onChanged: (val) {
-                setState(() => _selectedDivisiId = val);
-              },
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  // ── UI HELPERS ──────────────────────────────────────────────────────────
-  OutlineInputBorder _outlineBorder() {
-    return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: BorderSide(color: Colors.grey.shade300),
-    );
-  }
-
-  Widget _buildTextField(String label, TextEditingController controller) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
-        const SizedBox(height: 10),
-        TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            border: _outlineBorder(),
-            enabledBorder: _outlineBorder(),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _selectDateRange(BuildContext context) async {
-    DateTimeRange? picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
-      builder: (context, child) => Theme(
-        data: ThemeData.light().copyWith(
-          colorScheme: const ColorScheme.light(primary: Color(0xFF0066B3)),
-        ),
-        child: child!,
-      ),
-    );
-
-    if (picked != null) {
-      setState(() {
-        _dateController.text =
-            "${picked.start.day}/${picked.start.month}/${picked.start.year} - ${picked.end.day}/${picked.end.month}/${picked.end.year}";
-      });
-    }
-  }
+  // --- UI COMPONENTS ---
 
   @override
   Widget build(BuildContext context) {
@@ -276,7 +196,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                       _selectedDivisiId = null;
                     }),
                   ),
-                  const Text("User (Pemagang)", style: TextStyle(fontSize: 16)),
+                  const Text("User (Pemagang)"),
                   const SizedBox(width: 30),
                   Radio<bool>(
                     value: false,
@@ -284,15 +204,39 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                     activeColor: const Color(0xFF0066B3),
                     onChanged: (val) => setState(() => isUserRole = val!),
                   ),
-                  const Text("Admin", style: TextStyle(fontSize: 16)),
+                  const Text("Admin"),
                 ],
               ),
               const SizedBox(height: 30),
-              _buildTextField("Nama Lengkap", _namaController),
+
+              // Foto Preview & Picker
+              Center(
+                child: GestureDetector(
+                  onTap: _pickImage,
+                  child: CircleAvatar(
+                    radius: 50,
+                    backgroundColor: Colors.grey[200],
+                    backgroundImage: _photoBase64 != null
+                        ? MemoryImage(base64Decode(_photoBase64!))
+                        : null,
+                    child: _photoBase64 == null
+                        ? const Icon(Icons.camera_alt,
+                            size: 40, color: Color(0xFF0066B3))
+                        : null,
+                  ),
+                ),
+              ),
+              const Center(
+                  child: Text("Klik untuk Upload Foto",
+                      style: TextStyle(fontSize: 12, color: Colors.grey))),
+              const SizedBox(height: 30),
+
+              _buildTextField("Nama Lengkap *", _namaController),
               const SizedBox(height: 25),
-              _buildTextField("No Telp / WA", _telpController),
+              _buildTextField("No Telp / WA*", _telpController),
               const SizedBox(height: 25),
-              _buildTextField("Email", _emailController),
+              _buildTextField("Email *", _emailController),
+
               if (isUserRole) ...[
                 const SizedBox(height: 25),
                 _buildTextField("Asal Kampus / Sekolah", _kampusController),
@@ -320,26 +264,22 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                 const SizedBox(height: 25),
                 _buildTextField("Nama Dosen / Guru", _dosenController),
                 const SizedBox(height: 25),
-                Row(
-                  children: [
-                    _buildUploadButton(
-                        "Upload Dokumen / Pengantar", Icons.upload_file),
-                    const SizedBox(width: 20),
-                    _buildUploadButton("Upload Foto", Icons.camera_alt),
-                  ],
-                ),
+                _buildTextField("Link Google Drive (Dokumen Pengantar)",
+                    _driveController), // Field Link Drive
               ],
+
               const SizedBox(height: 50),
               Align(
                 alignment: Alignment.centerRight,
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _createUser,
                   style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0066B3),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 50, vertical: 20),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8))),
+                    backgroundColor: const Color(0xFF0066B3),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 50, vertical: 20),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                  ),
                   child: _isLoading
                       ? const SizedBox(
                           width: 20,
@@ -357,18 +297,80 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
     );
   }
 
-  Widget _buildUploadButton(String text, IconData icon) {
-    return Expanded(
-      child: OutlinedButton.icon(
-        onPressed: () {},
-        icon: Icon(icon, color: const Color(0xFF0066B3)),
-        label: Text(text, style: const TextStyle(color: Colors.black87)),
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          side: BorderSide(color: Colors.grey.shade300),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+  // --- UI HELPERS ---
+
+  Widget _buildTextField(String label, TextEditingController controller) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 10),
+        TextField(
+          controller: controller,
+          decoration: InputDecoration(
+            border: _outlineBorder(),
+            enabledBorder: _outlineBorder(),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          ),
         ),
-      ),
+      ],
     );
+  }
+
+  Widget _buildDivisiDropdown() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text("Pilih Divisi *",
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 10),
+        StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance.collection('divisi').snapshots(),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) return const LinearProgressIndicator();
+            return DropdownButtonFormField<String>(
+              value: _selectedDivisiId,
+              hint: const Text("Pilih Divisi"),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: Colors.white,
+                border: _outlineBorder(),
+                enabledBorder: _outlineBorder(),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+              ),
+              items: snapshot.data!.docs.map((doc) {
+                return DropdownMenuItem<String>(
+                  value: doc.id,
+                  child: Text(doc['namaDivisi'] ?? 'Tanpa Nama'),
+                );
+              }).toList(),
+              onChanged: (val) => setState(() => _selectedDivisiId = val),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  OutlineInputBorder _outlineBorder() => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      );
+
+  Future<void> _selectDateRange(BuildContext context) async {
+    DateTimeRange? picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2030),
+    );
+    if (picked != null) {
+      setState(() {
+        _dateController.text =
+            "${picked.start.day}/${picked.start.month}/${picked.start.year} - ${picked.end.day}/${picked.end.month}/${picked.end.year}";
+      });
+    }
   }
 }
