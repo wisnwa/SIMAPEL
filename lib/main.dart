@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'package:intl/date_symbol_data_local.dart'; // 1. Import library ini
 
 // Import Layout & Screens
 import 'admin_main_layout.dart';
@@ -11,9 +12,15 @@ import 'landing_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 2. Inisialisasi data format tanggal untuk bahasa Indonesia ('id_ID')
+  // Ini harus dipanggil sebelum runApp agar DateFormat tidak error
+  await initializeDateFormatting('id_ID', null);
+
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
   runApp(const MyApp());
 }
 
@@ -33,7 +40,7 @@ class MyApp extends StatelessWidget {
       // Halaman pertama
       initialRoute: '/',
 
-      // Rute Statis (Tanpa Parameter)
+      // Rute Statis
       routes: {
         '/': (context) => const LandingPage(),
         '/form_pengajuan': (context) => const FormPengajuanMagang(),
@@ -41,12 +48,10 @@ class MyApp extends StatelessWidget {
         '/login': (context) => const LoginScreen(),
       },
 
-      // Rute Dinamis (Untuk menangani data Login ke Dashboard)
+      // Rute Dinamis
       onGenerateRoute: (settings) {
         if (settings.name == '/admin_dashboard') {
-          // Mengambil email yang dikirim dari LoginScreen
           final email = settings.arguments as String? ?? '';
-
           return MaterialPageRoute(
             builder: (context) => AdminMainLayout(adminEmail: email),
           );
