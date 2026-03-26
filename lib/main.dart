@@ -10,6 +10,9 @@ import 'submission.dart';
 import 'tracking_pengajuan_screens.dart';
 import 'landing_page.dart';
 
+// --- TAMBAHAN IMPORT UNTUK USER ---
+import 'user/user_dashboard_screen.dart'; 
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -40,7 +43,7 @@ class MyApp extends StatelessWidget {
       // Halaman pertama
       initialRoute: '/',
 
-      // Rute Statis
+      // Rute Statis (Tanpa bawaan parameter)
       routes: {
         '/': (context) => const LandingPage(),
         '/form_pengajuan': (context) => const FormPengajuanMagang(),
@@ -48,14 +51,25 @@ class MyApp extends StatelessWidget {
         '/login': (context) => const LoginScreen(),
       },
 
-      // Rute Dinamis
+      // Rute Dinamis (Menerima bawaan parameter dari halaman sebelumnya)
       onGenerateRoute: (settings) {
+        // --- ROUTING DASHBOARD ADMIN ---
         if (settings.name == '/admin_dashboard') {
           final email = settings.arguments as String? ?? '';
           return MaterialPageRoute(
             builder: (context) => AdminMainLayout(adminEmail: email),
           );
         }
+        // --- ROUTING DASHBOARD USER ---
+        else if (settings.name == '/user_dashboard') {
+          // Tangkap userId (misal: "user_001") yang dikirim dari login_screen
+          final String userId = settings.arguments as String? ?? '';
+          return MaterialPageRoute(
+            builder: (context) => UserDashboardScreen(userId: userId),
+          );
+        }
+        
+        // Jika rute tidak ditemukan
         return null;
       },
     );
