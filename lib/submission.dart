@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:simapel/landing_page.dart';
+import 'package:simapel/services/wa_service.dart';
 
 class FormPengajuanMagang extends StatefulWidget {
   const FormPengajuanMagang({super.key});
@@ -49,55 +50,91 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
 
   // ── Simpan ke Firestore ───────────────────────────────────────────────
   Future<void> _simpanKeFirestore() async {
-    final fields = [
-      _namaController,
-      _kampusController,
-      _periodeController,
-      _telpController,
-      _emailController,
-      _dosenController,
-    ];
+  final fields = [
+    _namaController,
+    _kampusController,
+    _periodeController,
+    _telpController,
+    _emailController,
+    _dosenController,
+  ];
 
-    if (fields.any((c) => c.text.trim().isEmpty) || _selectedDivisiId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text(
-            'Harap isi semua informasi formulir (termasuk pilihan Divisi)!'),
-        backgroundColor: Colors.red,
-      ));
-      return;
-    }
-
-    setState(() => _isSaving = true);
-    try {
-      await FirebaseFirestore.instance.collection('submissions').add({
-        'asalKampus': _kampusController.text.trim(),
-        'createdAt': FieldValue.serverTimestamp(),
-        'direviewPada': null,
-        'docUrl': 'Surat Pengantar',
-        'email': _emailController.text.trim(),
-        'idDivisi': _selectedDivisiId,
-        'namaDosen': _dosenController.text.trim(),
-        'nama': _namaController.text.trim(),
-        'noTelpWA': _telpController.text.trim(),
-        // SEKARANG: Disimpan dalam satu field sesuai permintaan
-        'periodeMagang': _periodeController.text,
-        'photoUrl': '${_namaController.text.trim()}.jpg',
-        'status': 'pending',
-      });
-
-      if (!mounted) return;
-      _clearForm();
-      _showSuccessDialog();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text('Gagal mengirim: $e'), backgroundColor: Colors.red),
-      );
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
-    }
+  if (fields.any((c) => c.text.trim().isEmpty) || _selectedDivisiId == null) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Harap isi semua informasi formulir (termasuk pilihan Divisi)!'),
+      backgroundColor: Colors.red,
+    ));
+    return;
   }
+
+  setState(() => _isSaving = true);
+  try {
+    // Ambil nama divisi untuk isi pesan WA
+    final divisiDoc = await FirebaseFirestore.instance
+        .collection('divisi')
+        .doc(_selectedDivisiId)
+        .get();
+    final namaDivisi = divisiDoc.data()?['namaDivisi'] ?? _selectedDivisiId;
+
+    // Simpan ke Firestore
+    await FirebaseFirestore.instance.collection('submissions').add({
+      'asalKampus': _kampusController.text.trim(),
+      'createdAt': FieldValue.serverTimestamp(),
+      'direviewPada': null,
+      'docUrl': 'Surat Pengantar',
+      'email': _emailController.text.trim(),
+      'idDivisi': _selectedDivisiId,
+      'namaDosen': _dosenController.text.trim(),
+      'nama': _namaController.text.trim(),
+      'noTelpWA': _telpController.text.trim(),
+      'periodeMagang': _periodeController.text,
+      'photoUrl': '${_namaController.text.trim()}.jpg',
+      'status': 'pending',
+    });
+
+    // Kirim notifikasi WA otomatis setelah simpan berhasil
+    final noTelp = _telpController.text.trim();
+    final nama = _namaController.text.trim();
+    final tanggal = _periodeController.text;
+
+    // Ambil template dari WaService jika ada, atau pakai default
+    final pesan = WaService.templatePendaftaran.isNotEmpty
+        ? WaService.pesanPendaftaran(
+            nama: nama,
+            divisi: namaDivisi,
+            tanggal: tanggal,
+          )
+        : 'Halo $nama,\n\n'
+          'Pendaftaran magang Anda di PELINDO telah kami terima.\n\n'
+          'Detail Pengajuan:\n'
+          '- Nama: $nama\n'
+          '- Divisi: $namaDivisi\n'
+          '- Periode: $tanggal\n\n'
+          'Kami akan menghubungi Anda dalam 3-5 hari kerja.\n\n'
+          'Terima kasih,\nTim SIMAPEL PELINDO';
+
+    final hasilWa = await WaService.kirimPesan(
+      nomorTujuan: noTelp,
+      pesan: pesan,
+    );
+
+    print('Hasil kirim WA: $hasilWa');
+
+    if (!mounted) return;
+    _clearForm();
+    _showSuccessDialog(waSuccess: hasilWa['success']);
+  } catch (e) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Gagal mengirim: $e'),
+        backgroundColor: Colors.red,
+      ),
+    );
+  } finally {
+    if (mounted) setState(() => _isSaving = false);
+  }
+}
 
   void _clearForm() {
     _namaController.clear();
@@ -112,77 +149,170 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
   }
 
   // ── Dialog Sukses ──────────────────────────────────────────────────────
-  void _showSuccessDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        child: Container(
-          padding: const EdgeInsets.all(28),
-          constraints: const BoxConstraints(maxWidth: 500),
-          child: _isMobile
-              ? Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.check_circle, color: Colors.green, size: 72),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Pengajuan Magang Berhasil! Silakan menunggu konfirmasi dari kami. Status pengajuan dapat dicek pada menu Tracking Pengajuan Magang. Terima kasih.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, height: 1.6),
-                  ),
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryBlue,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      child: const Text('Kembali',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600)),
+  void _showSuccessDialog({bool waSuccess = false}) {
+  showDialog(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Container(
+        padding: const EdgeInsets.all(28),
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: _isMobile
+            ? Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.check_circle, color: Colors.green, size: 72),
+                const SizedBox(height: 20),
+                const Text(
+                  'Pengajuan Magang Berhasil!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Silakan menunggu konfirmasi dari kami. Status pengajuan dapat dicek pada menu Tracking Pengajuan Magang.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, height: 1.6, color: Colors.black54),
+                ),
+                const SizedBox(height: 12),
+                // Info notifikasi WA
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: waSuccess
+                        ? const Color(0xFFDCFCE7)
+                        : const Color(0xFFFFF7ED),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: waSuccess
+                          ? const Color(0xFF86EFAC)
+                          : const Color(0xFFFCD34D),
                     ),
                   ),
-                ])
-              : Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.check_circle,
-                      color: Colors.green, size: 100),
-                  const SizedBox(width: 24),
-                  Expanded(
-                      child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                        const Text(
-                          'Pengajuan Magang Berhasil! Silakan menunggu konfirmasi dari kami. Status pengajuan dapat dicek pada menu Tracking Pengajuan Magang. Terima kasih.',
-                          style: TextStyle(fontSize: 15, height: 1.6),
+                  child: Row(children: [
+                    Icon(
+                      waSuccess ? Icons.chat : Icons.warning_amber,
+                      color: waSuccess
+                          ? const Color(0xFF16A34A)
+                          : const Color(0xFFD97706),
+                      size: 16,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        waSuccess
+                            ? 'Notifikasi WhatsApp telah dikirim ke nomor Anda.'
+                            : 'Notifikasi WhatsApp gagal dikirim. Pastikan nomor WA valid.',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: waSuccess
+                              ? const Color(0xFF16A34A)
+                              : const Color(0xFFD97706),
                         ),
-                        const SizedBox(height: 20),
-                        Center(
-                          child: SizedBox(
-                            width: 130,
-                            child: ElevatedButton(
-                              onPressed: () => Navigator.pop(context),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: primaryBlue,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8)),
-                              ),
-                              child: const Text('Kembali',
-                                  style: TextStyle(color: Colors.white)),
-                            ),
+                      ),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryBlue,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text('Kembali',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ])
+            : Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.check_circle, color: Colors.green, size: 100),
+                const SizedBox(width: 24),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Pengajuan Magang Berhasil!',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Silakan menunggu konfirmasi dari kami. Status pengajuan dapat dicek pada menu Tracking Pengajuan Magang.',
+                        style: TextStyle(
+                            fontSize: 13, height: 1.6, color: Colors.black54),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: waSuccess
+                              ? const Color(0xFFDCFCE7)
+                              : const Color(0xFFFFF7ED),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: waSuccess
+                                ? const Color(0xFF86EFAC)
+                                : const Color(0xFFFCD34D),
                           ),
                         ),
-                      ])),
-                ]),
-        ),
+                        child: Row(children: [
+                          Icon(
+                            waSuccess ? Icons.chat : Icons.warning_amber,
+                            color: waSuccess
+                                ? const Color(0xFF16A34A)
+                                : const Color(0xFFD97706),
+                            size: 16,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              waSuccess
+                                  ? 'Notifikasi WhatsApp telah dikirim ke nomor Anda.'
+                                  : 'Notifikasi WhatsApp gagal dikirim. Pastikan nomor WA valid.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: waSuccess
+                                    ? const Color(0xFF16A34A)
+                                    : const Color(0xFFD97706),
+                              ),
+                            ),
+                          ),
+                        ]),
+                      ),
+                      const SizedBox(height: 20),
+                      Center(
+                        child: SizedBox(
+                          width: 130,
+                          child: ElevatedButton(
+                            onPressed: () => Navigator.pop(context),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primaryBlue,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                            ),
+                            child: const Text('Kembali',
+                                style: TextStyle(color: Colors.white)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ]),
       ),
-    );
-  }
+    ),
+  );
+}
 
   @override
   Widget build(BuildContext context) {

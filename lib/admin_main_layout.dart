@@ -246,15 +246,18 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
-                Icon(Icons.admin_panel_settings, color: Colors.white, size: 28),
-                SizedBox(width: 10),
-                Text(
-                  'SIMAPEL',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
+                const Icon(Icons.admin_panel_settings, color: Colors.white, size: 28),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'SIMAPEL',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
                       letterSpacing: 1.2),
+                  ),
                 ),
               ],
             ),

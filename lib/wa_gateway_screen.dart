@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'services/wa_service.dart';
 
 class WaGatewayScreen extends StatefulWidget {
   const WaGatewayScreen({Key? key}) : super(key: key);
@@ -12,28 +14,59 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
-  final _apiKeyController =
-      TextEditingController(text: 'wa-api-key-xxxxxxxxxxxxxxxxxxxxxxxx');
-  final _endpointController =
-      TextEditingController(text: 'https://api.whatsapp-gateway.io/v2/send');
-  final _phoneController = TextEditingController(text: '628xxxxxxxxxx');
+  // Konfigurasi — default dari WaService
+  final _apiKeyController = TextEditingController(text: WaService.apiKey);
+  final _numberKeyController = TextEditingController(text: WaService.numberKey);
+  final _endpointController = TextEditingController(text: WaService.endpointUrl);
   final _testPhoneController = TextEditingController(text: '628xxxxxxxxxx');
 
+  // Template pesan
   final _msgPendaftaranController = TextEditingController(
       text:
-          'Halo {{nama}}, pendaftaran magang Anda di PELINDO telah kami terima.\n\nDetail pengajuan:\n- Nama: {{nama}}\n- Divisi: {{divisi}}\n- Tanggal: {{tanggal}}\n\nKami akan menghubungi Anda dalam 3-5 hari kerja.\n\nTerima kasih,\nTim SIMAPEL PELINDO');
+          'Halo *{{nama}}*, pendaftaran magang Anda di *PELINDO* telah kami terima.\n\n'
+          '📋 *Detail Pengajuan:*\n'
+          '• Nama: {{nama}}\n'
+          '• Divisi: {{divisi}}\n'
+          '• Tanggal: {{tanggal}}\n\n'
+          'Kami akan menghubungi Anda dalam *3-5 hari kerja*.\n\n'
+          'Terima kasih,\n*Tim SIMAPEL PELINDO* ✅');
+
   final _msgDiterimaController = TextEditingController(
       text:
-          'Selamat {{nama}}!\n\nPengajuan magang Anda di PELINDO DITERIMA.\n\n- Divisi: {{divisi}}\n- Periode: {{tanggal_mulai}} s/d {{tanggal_selesai}}\n\nSilakan hadir pada hari pertama.\n\nSalam,\nTim SIMAPEL PELINDO');
+          'Selamat *{{nama}}*! 🎉\n\n'
+          'Pengajuan magang Anda di *PELINDO* telah *DITERIMA*.\n\n'
+          '📋 *Detail Magang:*\n'
+          '• Divisi: {{divisi}}\n'
+          '• Mulai: {{tanggal_mulai}}\n'
+          '• Selesai: {{tanggal_selesai}}\n\n'
+          'Silakan hadir pada hari pertama dengan membawa dokumen yang diperlukan.\n\n'
+          'Salam,\n*Tim SIMAPEL PELINDO* ✅');
+
   final _msgDitolakController = TextEditingController(
       text:
-          'Halo {{nama}},\n\nMohon maaf, pengajuan magang Anda untuk divisi {{divisi}} belum dapat kami terima saat ini.\n\nAnda dapat mengajukan kembali pada periode berikutnya.\n\nTerima kasih,\nTim SIMAPEL PELINDO');
+          'Halo *{{nama}}*,\n\n'
+          'Mohon maaf, pengajuan magang Anda untuk divisi *{{divisi}}* '
+          'belum dapat kami terima saat ini.\n\n'
+          'Anda dapat mengajukan kembali pada periode berikutnya.\n\n'
+          'Terima kasih atas minat Anda,\n*Tim SIMAPEL PELINDO*');
 
-  bool _isConnected = true;
+  bool _isConnected = false;
   bool _obscureApiKey = true;
+  bool _obscureNumberKey = true;
   bool _isSaving = false;
   bool _isTesting = false;
+  bool _isCheckingStatus = false;
   String _selectedTemplate = 'pendaftaran';
+
+  // Statistik (akan diupdate dari API)
+  int _totalTerkirim = 0;
+  int _totalBerhasil = 0;
+  int _totalGagal = 0;
+  String _lastChecked = '-';
+
+  // History pengiriman
+  List<Map<String, dynamic>> _historyList = [];
+  bool _isLoadingHistory = false;
 
   static const Color primaryBlue = Color(0xFF0066B3);
   static const Color lightBlue = Color(0xFFE8F4FD);
@@ -47,21 +80,202 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
+    _loadKonfigurasi();
+    _loadHistory();
   }
 
   @override
   void dispose() {
     _tabController.dispose();
     _apiKeyController.dispose();
+    _numberKeyController.dispose();
     _endpointController.dispose();
-    _phoneController.dispose();
     _testPhoneController.dispose();
     _msgPendaftaranController.dispose();
     _msgDiterimaController.dispose();
     _msgDitolakController.dispose();
     super.dispose();
   }
+
+  // ── Load konfigurasi tersimpan ───────────────────────────────────────────
+  void _loadKonfigurasi() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      final savedApiKey = prefs.getString('wa_api_key') ?? WaService.apiKey;
+      final savedNumberKey = prefs.getString('wa_number_key') ?? WaService.numberKey;
+      final savedEndpoint = prefs.getString('wa_endpoint') ?? WaService.endpointUrl;
+      final savedMsgPendaftaran = prefs.getString('wa_msg_pendaftaran');
+      final savedMsgDiterima = prefs.getString('wa_msg_diterima');
+      final savedMsgDitolak = prefs.getString('wa_msg_ditolak');
+
+      _apiKeyController.text = savedApiKey;
+      _numberKeyController.text = savedNumberKey;
+      _endpointController.text = savedEndpoint;
+
+      if (savedMsgPendaftaran != null) {
+        _msgPendaftaranController.text = savedMsgPendaftaran;
+      }
+      if (savedMsgDiterima != null) {
+        _msgDiterimaController.text = savedMsgDiterima;
+      }
+      if (savedMsgDitolak != null) {
+        _msgDitolakController.text = savedMsgDitolak;
+      }
+
+      // Sync ke WaService
+      WaService.apiKey = savedApiKey;
+      WaService.numberKey = savedNumberKey;
+      WaService.endpointUrl = savedEndpoint;
+
+      // Load statistik
+      _totalTerkirim = prefs.getInt('wa_stat_terkirim') ?? 0;
+      _totalBerhasil = prefs.getInt('wa_stat_berhasil') ?? 0;
+      _totalGagal = prefs.getInt('wa_stat_gagal') ?? 0;
+      _lastChecked = prefs.getString('wa_last_checked') ?? '-';
+      _isConnected = prefs.getBool('wa_is_connected') ?? false;
+    });
+  }
+
+  // ── Simpan konfigurasi ───────────────────────────────────────────────────
+  void _handleSave() async {
+    if (_apiKeyController.text.trim().isEmpty) {
+      _showSnack('API Key tidak boleh kosong!');
+      return;
+    }
+    if (_numberKeyController.text.trim().isEmpty) {
+      _showSnack('Number Key tidak boleh kosong!');
+      return;
+    }
+
+    setState(() => _isSaving = true);
+
+    // Update WaService
+    WaService.apiKey = _apiKeyController.text.trim();
+    WaService.numberKey = _numberKeyController.text.trim();
+    WaService.endpointUrl = _endpointController.text.trim();
+
+    // Simpan ke SharedPreferences
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('wa_api_key', WaService.apiKey);
+    await prefs.setString('wa_number_key', WaService.numberKey);
+    await prefs.setString('wa_endpoint', WaService.endpointUrl);
+
+    setState(() => _isSaving = false);
+    _showSnack('Konfigurasi berhasil disimpan!', isSuccess: true);
+  }
+
+  // ── Simpan template pesan ────────────────────────────────────────────────
+  void _handleSaveTemplate(String key, String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('wa_msg_$key', value);
+
+    // Update WaService templates
+    switch (key) {
+      case 'pendaftaran':
+        WaService.templatePendaftaran = value;
+        break;
+      case 'diterima':
+        WaService.templateDiterima = value;
+        break;
+      case 'ditolak':
+        WaService.templateDitolak = value;
+        break;
+    }
+
+    _showSnack('Template berhasil disimpan!', isSuccess: true);
+  }
+
+  // ── Cek status koneksi ───────────────────────────────────────────────────
+  void _handleCekStatus() async {
+    setState(() => _isCheckingStatus = true);
+
+    final berhasil = await WaService.testKoneksi();
+    final now = DateTime.now();
+    final timeStr =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('wa_is_connected', berhasil);
+    await prefs.setString('wa_last_checked', timeStr);
+
+    setState(() {
+      _isConnected = berhasil;
+      _lastChecked = timeStr;
+      _isCheckingStatus = false;
+    });
+
+    _showSnack(
+      berhasil ? '✅ API aktif dan terhubung!' : '❌ Koneksi gagal. Periksa API Key & Number Key.',
+      isSuccess: berhasil,
+    );
+  }
+
+  // ── Kirim pesan uji coba ─────────────────────────────────────────────────
+  void _handleTest() async {
+    final nomor = _testPhoneController.text.trim();
+    if (nomor.isEmpty || nomor == '628xxxxxxxxxx') {
+      _showSnack('Masukkan nomor tujuan uji coba terlebih dahulu!');
+      return;
+    }
+    if (WaService.apiKey.isEmpty || WaService.apiKey == 'V3ELWOCBWBWHDEMX' &&
+        _apiKeyController.text == 'wa-api-key-xxxxxxxxxxxxxxxxxxxxxxxx') {
+      _showSnack('Simpan konfigurasi API terlebih dahulu!');
+      return;
+    }
+
+    setState(() => _isTesting = true);
+
+    final hasil = await WaService.kirimPesan(
+      nomorTujuan: nomor,
+      pesan: WaService.pesanUjiCoba(),
+    );
+
+    // Update statistik
+    final prefs = await SharedPreferences.getInstance();
+    if (hasil['success']) {
+      _totalTerkirim++;
+      _totalBerhasil++;
+    } else {
+      _totalTerkirim++;
+      _totalGagal++;
+    }
+    await prefs.setInt('wa_stat_terkirim', _totalTerkirim);
+    await prefs.setInt('wa_stat_berhasil', _totalBerhasil);
+    await prefs.setInt('wa_stat_gagal', _totalGagal);
+
+    setState(() {
+      _isTesting = false;
+      _isConnected = hasil['success'];
+    });
+
+    _showSnack(
+      hasil['success']
+          ? '✅ Pesan uji berhasil dikirim ke $nomor!'
+          : '❌ ${hasil['message']}',
+      isSuccess: hasil['success'],
+    );
+  }
+
+  void _loadHistory() async {
+  setState(() => _isLoadingHistory = true);
+  try {
+    final data = await WaService.getHistory();
+    setState(() {
+      // Cast eksplisit agar Flutter Web tidak error
+      _historyList = data
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+      _isLoadingHistory = false;
+    });
+  } catch (e) {
+    print('ERROR _loadHistory: $e');
+    setState(() {
+      _historyList = [];
+      _isLoadingHistory = false;
+    });
+  }
+}
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +292,7 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
               children: [
                 _buildKonfigurasiTab(),
                 _buildEditorPesanTab(),
+                _buildHistoryTab(),
               ],
             ),
           ),
@@ -92,7 +307,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
     return Container(
       width: double.infinity,
       color: Colors.white,
-      padding: EdgeInsets.fromLTRB(isMobile ? 16 : 28, 16, isMobile ? 16 : 28, 14),
+      padding: EdgeInsets.fromLTRB(
+          isMobile ? 16 : 28, 16, isMobile ? 16 : 28, 14),
       child: isMobile
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,8 +335,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                                   fontWeight: FontWeight.w700,
                                   color: textDark)),
                           Text('Pengaturan > WA Gateway API',
-                              style:
-                                  TextStyle(fontSize: 11, color: textGrey)),
+                              style: TextStyle(
+                                  fontSize: 11, color: textGrey)),
                         ],
                       ),
                     ),
@@ -156,6 +372,24 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                   ],
                 ),
                 const Spacer(),
+                // Tombol cek status
+                if (_isCheckingStatus)
+                  const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: primaryBlue),
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: _handleCekStatus,
+                    icon: const Icon(Icons.refresh,
+                        size: 16, color: primaryBlue),
+                    label: const Text('Cek Status',
+                        style:
+                            TextStyle(fontSize: 13, color: primaryBlue)),
+                  ),
+                const SizedBox(width: 12),
                 _buildStatusBadge(),
               ],
             ),
@@ -221,6 +455,7 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
             tabs: const [
               Tab(text: 'Konfigurasi API'),
               Tab(text: 'Editor Pesan'),
+              Tab(text: 'History Pengiriman'),
             ],
           ),
           const Divider(height: 1, thickness: 1, color: borderColor),
@@ -232,40 +467,32 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
   // ── Tab 1: Konfigurasi ───────────────────────────────────────────────────
   Widget _buildKonfigurasiTab() {
     final isMobile = MediaQuery.of(context).size.width < 600;
-    final padding = isMobile ? 16.0 : 24.0;
-
     return SingleChildScrollView(
-      padding: EdgeInsets.all(padding),
+      padding: EdgeInsets.all(isMobile ? 16 : 24),
       child: isMobile
-          // Mobile: kolom vertikal
           ? Column(
               children: [
                 _buildCard(
-                  title: 'Konfigurasi Koneksi',
-                  icon: Icons.settings_ethernet,
-                  child: _buildKonfigurasiForm(),
-                ),
+                    title: 'Konfigurasi Koneksi Watzap',
+                    icon: Icons.settings_ethernet,
+                    child: _buildKonfigurasiForm()),
                 const SizedBox(height: 16),
                 _buildCard(
-                  title: 'Status Koneksi',
-                  icon: Icons.monitor_heart,
-                  child: _buildStatusKoneksi(),
-                ),
+                    title: 'Status Koneksi',
+                    icon: Icons.monitor_heart,
+                    child: _buildStatusKoneksi()),
                 const SizedBox(height: 16),
                 _buildCard(
-                  title: 'Uji Koneksi',
-                  icon: Icons.wifi_tethering,
-                  child: _buildTestKoneksi(),
-                ),
+                    title: 'Uji Koneksi',
+                    icon: Icons.wifi_tethering,
+                    child: _buildTestKoneksi()),
                 const SizedBox(height: 16),
                 _buildCard(
-                  title: 'Panduan Integrasi',
-                  icon: Icons.info_outline,
-                  child: _buildPanduan(),
-                ),
+                    title: 'Panduan Integrasi',
+                    icon: Icons.info_outline,
+                    child: _buildPanduan()),
               ],
             )
-          // Desktop: dua kolom
           : Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -274,16 +501,14 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                   child: Column(
                     children: [
                       _buildCard(
-                        title: 'Konfigurasi Koneksi',
-                        icon: Icons.settings_ethernet,
-                        child: _buildKonfigurasiForm(),
-                      ),
+                          title: 'Konfigurasi Koneksi Watzap',
+                          icon: Icons.settings_ethernet,
+                          child: _buildKonfigurasiForm()),
                       const SizedBox(height: 20),
                       _buildCard(
-                        title: 'Uji Koneksi',
-                        icon: Icons.wifi_tethering,
-                        child: _buildTestKoneksi(),
-                      ),
+                          title: 'Uji Koneksi',
+                          icon: Icons.wifi_tethering,
+                          child: _buildTestKoneksi()),
                     ],
                   ),
                 ),
@@ -293,16 +518,14 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                   child: Column(
                     children: [
                       _buildCard(
-                        title: 'Status Koneksi',
-                        icon: Icons.monitor_heart,
-                        child: _buildStatusKoneksi(),
-                      ),
+                          title: 'Status Koneksi',
+                          icon: Icons.monitor_heart,
+                          child: _buildStatusKoneksi()),
                       const SizedBox(height: 20),
                       _buildCard(
-                        title: 'Panduan Integrasi',
-                        icon: Icons.info_outline,
-                        child: _buildPanduan(),
-                      ),
+                          title: 'Panduan Integrasi',
+                          icon: Icons.info_outline,
+                          child: _buildPanduan()),
                     ],
                   ),
                 ),
@@ -315,16 +538,39 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildLabel('API Key'),
+        // Info Watzap
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF0FDF4),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFF86EFAC)),
+          ),
+          child: Row(
+            children: const [
+              Icon(Icons.info_outline, color: green, size: 16),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Menggunakan Watzap API. Pastikan nomor WA sudah aktif di dashboard watzap.id',
+                  style: TextStyle(fontSize: 11, color: green),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // API Key
+        _buildLabel('API Key (Watzap)'),
         const SizedBox(height: 6),
         TextFormField(
           controller: _apiKeyController,
           obscureText: _obscureApiKey,
           style: const TextStyle(
               fontSize: 13, color: textDark, fontFamily: 'monospace'),
-          decoration: _inputDeco('Masukkan API Key').copyWith(
-            prefixIcon:
-                const Icon(Icons.key, size: 18, color: textGrey),
+          decoration: _inputDeco('Masukkan API Key dari Watzap').copyWith(
+            prefixIcon: const Icon(Icons.key, size: 18, color: textGrey),
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -352,89 +598,114 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
           ),
         ),
         const SizedBox(height: 16),
+
+        // Number Key
+        _buildLabel('Number Key (Device Key Watzap)'),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: _numberKeyController,
+          obscureText: _obscureNumberKey,
+          style: const TextStyle(
+              fontSize: 13, color: textDark, fontFamily: 'monospace'),
+          decoration:
+              _inputDeco('Masukkan Number Key dari Watzap').copyWith(
+            prefixIcon:
+                const Icon(Icons.phone_android, size: 18, color: textGrey),
+            helperText:
+                'Didapat dari menu "Device" di dashboard watzap.id',
+            helperStyle: const TextStyle(fontSize: 11, color: textGrey),
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: Icon(
+                    _obscureNumberKey
+                        ? Icons.visibility_off
+                        : Icons.visibility,
+                    size: 18,
+                    color: textGrey,
+                  ),
+                  onPressed: () => setState(
+                      () => _obscureNumberKey = !_obscureNumberKey),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.copy, size: 18, color: textGrey),
+                  onPressed: () {
+                    Clipboard.setData(
+                        ClipboardData(text: _numberKeyController.text));
+                    _showSnack('Number Key disalin!', isSuccess: true);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Endpoint URL
         _buildLabel('Endpoint URL'),
         const SizedBox(height: 6),
         TextFormField(
           controller: _endpointController,
           style: const TextStyle(fontSize: 13, color: textDark),
-          decoration: _inputDeco('https://api.example.com/send').copyWith(
+          decoration:
+              _inputDeco('https://api.watzap.id/v1').copyWith(
             prefixIcon:
                 const Icon(Icons.link, size: 18, color: textGrey),
           ),
         ),
-        const SizedBox(height: 16),
-        _buildLabel('Nomor WhatsApp Pengirim'),
-        const SizedBox(height: 6),
-        TextFormField(
-          controller: _phoneController,
-          keyboardType: TextInputType.phone,
-          style: const TextStyle(fontSize: 13, color: textDark),
-          decoration: _inputDeco('628xxxxxxxxxx').copyWith(
-            prefixIcon:
-                const Icon(Icons.phone, size: 18, color: textGrey),
-            helperText: 'Format: 628xxx (tanpa + atau 0 di depan)',
-            helperStyle:
-                const TextStyle(fontSize: 11, color: textGrey),
+        const SizedBox(height: 24),
+
+        // Tombol Simpan
+        SizedBox(
+          width: double.infinity,
+          height: 46,
+          child: ElevatedButton.icon(
+            onPressed: _isSaving ? null : _handleSave,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryBlue,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+            ),
+            icon: _isSaving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2))
+                : const Icon(Icons.save, size: 18),
+            label: Text(
+              _isSaving ? 'Menyimpan...' : 'Simpan Konfigurasi',
+              style: const TextStyle(
+                  fontWeight: FontWeight.w600, fontSize: 14),
+            ),
           ),
         ),
-        const SizedBox(height: 24),
-        // Tombol Simpan + Reset — wrap di mobile
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            SizedBox(
-              height: 46,
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _isSaving ? null : _handleSave,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryBlue,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-                icon: _isSaving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                            color: Colors.white, strokeWidth: 2))
-                    : const Icon(Icons.save, size: 18),
-                label: Text(
-                  _isSaving ? 'Menyimpan...' : 'Simpan Konfigurasi',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-              ),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          height: 44,
+          child: OutlinedButton.icon(
+            onPressed: () {
+              setState(() {
+                _apiKeyController.text = WaService.apiKey;
+                _numberKeyController.text = WaService.numberKey;
+                _endpointController.text = WaService.endpointUrl;
+              });
+              _showSnack('Konfigurasi direset ke default');
+            },
+            style: OutlinedButton.styleFrom(
+              foregroundColor: textGrey,
+              side: const BorderSide(color: borderColor),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
-            SizedBox(
-              height: 46,
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  setState(() {
-                    _apiKeyController.text =
-                        'wa-api-key-xxxxxxxxxxxxxxxxxxxxxxxx';
-                    _endpointController.text =
-                        'https://api.whatsapp-gateway.io/v2/send';
-                    _phoneController.text = '628xxxxxxxxxx';
-                  });
-                  _showSnack('Konfigurasi direset');
-                },
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: textGrey,
-                  side: const BorderSide(color: borderColor),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-                icon: const Icon(Icons.restart_alt, size: 18),
-                label: const Text('Reset',
-                    style: TextStyle(fontWeight: FontWeight.w500)),
-              ),
-            ),
-          ],
+            icon: const Icon(Icons.restart_alt, size: 18),
+            label: const Text('Reset ke Default',
+                style: TextStyle(fontWeight: FontWeight.w500)),
+          ),
         ),
       ],
     );
@@ -445,7 +716,7 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Kirim pesan uji coba untuk memverifikasi koneksi API Anda:',
+          'Kirim pesan uji coba untuk memverifikasi koneksi API Watzap Anda:',
           style: TextStyle(fontSize: 13, color: textGrey),
         ),
         const SizedBox(height: 14),
@@ -453,10 +724,11 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
           controller: _testPhoneController,
           keyboardType: TextInputType.phone,
           style: const TextStyle(fontSize: 13, color: textDark),
-          decoration:
-              _inputDeco('Nomor tujuan uji coba').copyWith(
+          decoration: _inputDeco('Contoh: 628123456789').copyWith(
             prefixIcon: const Icon(Icons.send_to_mobile,
                 size: 18, color: textGrey),
+            helperText: 'Format: 628xxx (tanpa + atau 0)',
+            helperStyle: const TextStyle(fontSize: 11, color: textGrey),
           ),
         ),
         const SizedBox(height: 14),
@@ -493,6 +765,7 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
   Widget _buildStatusKoneksi() {
     return Column(
       children: [
+        // Status utama
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
@@ -515,58 +788,80 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                 size: 32,
               ),
               const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _isConnected ? 'API Aktif' : 'API Tidak Aktif',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: _isConnected ? green : red,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _isConnected ? 'API Aktif' : 'API Tidak Aktif',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: _isConnected ? green : red,
+                      ),
                     ),
-                  ),
-                  Text(
-                    _isConnected
-                        ? 'Terakhir dicek: baru saja'
-                        : 'Periksa API Key & Endpoint',
-                    style:
-                        const TextStyle(fontSize: 11, color: textGrey),
-                  ),
-                ],
+                    Text(
+                      _lastChecked == '-'
+                          ? 'Belum pernah dicek'
+                          : 'Terakhir dicek: $_lastChecked',
+                      style:
+                          const TextStyle(fontSize: 11, color: textGrey),
+                    ),
+                  ],
+                ),
+              ),
+              // Tombol refresh kecil
+              IconButton(
+                icon: _isCheckingStatus
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: primaryBlue))
+                    : const Icon(Icons.refresh,
+                        color: primaryBlue, size: 20),
+                onPressed: _isCheckingStatus ? null : _handleCekStatus,
+                tooltip: 'Cek ulang status',
               ),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'Aktifkan Gateway',
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: textDark),
-            ),
-            Switch(
-              value: _isConnected,
-              activeColor: primaryBlue,
-              onChanged: (val) => setState(() => _isConnected = val),
-            ),
-          ],
-        ),
         const Divider(color: borderColor),
         const SizedBox(height: 8),
-        _buildStatRow(Icons.send, 'Total Pesan Terkirim', '1.248'),
-        const SizedBox(height: 10),
+
+        // Statistik real
         _buildStatRow(
-            Icons.check_circle_outline, 'Pesan Berhasil', '1.201'),
+            Icons.send, 'Total Pesan Dikirim', '$_totalTerkirim'),
         const SizedBox(height: 10),
-        _buildStatRow(Icons.error_outline, 'Pesan Gagal', '47',
-            isError: true),
+        _buildStatRow(Icons.check_circle_outline, 'Pesan Berhasil',
+            '$_totalBerhasil'),
         const SizedBox(height: 10),
-        _buildStatRow(Icons.speed, 'Avg. Response Time', '312ms'),
+        _buildStatRow(Icons.error_outline, 'Pesan Gagal', '$_totalGagal',
+            isError: _totalGagal > 0),
+        const SizedBox(height: 14),
+
+        // Reset statistik
+        SizedBox(
+          width: double.infinity,
+          child: TextButton.icon(
+            onPressed: () async {
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setInt('wa_stat_terkirim', 0);
+              await prefs.setInt('wa_stat_berhasil', 0);
+              await prefs.setInt('wa_stat_gagal', 0);
+              setState(() {
+                _totalTerkirim = 0;
+                _totalBerhasil = 0;
+                _totalGagal = 0;
+              });
+              _showSnack('Statistik direset');
+            },
+            icon: const Icon(Icons.delete_outline, size: 14, color: textGrey),
+            label: const Text('Reset Statistik',
+                style: TextStyle(fontSize: 12, color: textGrey)),
+          ),
+        ),
       ],
     );
   }
@@ -579,8 +874,7 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
         const SizedBox(width: 8),
         Expanded(
           child: Text(label,
-              style:
-                  const TextStyle(fontSize: 12, color: textGrey)),
+              style: const TextStyle(fontSize: 12, color: textGrey)),
         ),
         Text(
           value,
@@ -596,11 +890,13 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
 
   Widget _buildPanduan() {
     final steps = [
-      'Daftarkan akun di provider WA Gateway',
-      'Salin API Key dari dashboard provider',
-      'Isi Endpoint URL sesuai dokumentasi provider',
-      'Uji koneksi menggunakan tombol Kirim Uji Coba',
-      'Aktifkan gateway jika uji berhasil',
+      'Daftar akun di watzap.id',
+      'Hubungkan nomor WA di menu "Device" (scan QR)',
+      'Salin API Key dari menu "API Key"',
+      'Salin Number Key dari menu "Device"',
+      'Isi form konfigurasi lalu klik Simpan',
+      'Klik "Cek Status" untuk verifikasi koneksi',
+      'Uji coba kirim pesan ke nomor Anda sendiri',
     ];
     return Column(
       children: List.generate(steps.length, (i) {
@@ -640,44 +936,36 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
   // ── Tab 2: Editor Pesan ──────────────────────────────────────────────────
   Widget _buildEditorPesanTab() {
     final isMobile = MediaQuery.of(context).size.width < 600;
-    final padding = isMobile ? 16.0 : 24.0;
-
     return SingleChildScrollView(
-      padding: EdgeInsets.all(padding),
+      padding: EdgeInsets.all(isMobile ? 16 : 24),
       child: isMobile
-          // Mobile: template list di atas, editor di bawah
           ? Column(
               children: [
                 _buildCard(
-                  title: 'Template Pesan',
-                  icon: Icons.list_alt,
-                  child: _buildTemplateList(),
-                ),
+                    title: 'Template Pesan',
+                    icon: Icons.list_alt,
+                    child: _buildTemplateList()),
                 const SizedBox(height: 16),
                 _buildCard(
-                  title: 'Edit Pesan',
-                  icon: Icons.edit_note,
-                  child: _buildMessageEditor(),
-                ),
+                    title: 'Edit Pesan',
+                    icon: Icons.edit_note,
+                    child: _buildMessageEditor()),
                 const SizedBox(height: 16),
                 _buildCard(
-                  title: 'Variabel Tersedia (klik untuk salin)',
-                  icon: Icons.data_object,
-                  child: _buildVariableChips(),
-                ),
+                    title: 'Variabel Tersedia (klik untuk salin)',
+                    icon: Icons.data_object,
+                    child: _buildVariableChips()),
               ],
             )
-          // Desktop: dua kolom
           : Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   flex: 2,
                   child: _buildCard(
-                    title: 'Template Pesan',
-                    icon: Icons.list_alt,
-                    child: _buildTemplateList(),
-                  ),
+                      title: 'Template Pesan',
+                      icon: Icons.list_alt,
+                      child: _buildTemplateList()),
                 ),
                 const SizedBox(width: 20),
                 Expanded(
@@ -685,16 +973,14 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                   child: Column(
                     children: [
                       _buildCard(
-                        title: 'Edit Pesan',
-                        icon: Icons.edit_note,
-                        child: _buildMessageEditor(),
-                      ),
+                          title: 'Edit Pesan',
+                          icon: Icons.edit_note,
+                          child: _buildMessageEditor()),
                       const SizedBox(height: 20),
                       _buildCard(
-                        title: 'Variabel Tersedia (klik untuk salin)',
-                        icon: Icons.data_object,
-                        child: _buildVariableChips(),
-                      ),
+                          title: 'Variabel Tersedia (klik untuk salin)',
+                          icon: Icons.data_object,
+                          child: _buildVariableChips()),
                     ],
                   ),
                 ),
@@ -710,18 +996,21 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
         'label': 'Konfirmasi Pendaftaran',
         'icon': Icons.assignment,
         'color': primaryBlue,
+        'desc': 'Dikirim saat pendaftaran diterima sistem',
       },
       {
         'key': 'diterima',
         'label': 'Pengajuan Diterima',
         'icon': Icons.check_circle,
         'color': green,
+        'desc': 'Dikirim saat admin menerima pengajuan',
       },
       {
         'key': 'ditolak',
         'label': 'Pengajuan Ditolak',
         'icon': Icons.cancel,
         'color': red,
+        'desc': 'Dikirim saat admin menolak pengajuan',
       },
     ];
 
@@ -756,15 +1045,25 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    t['label'] as String,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: isSelected
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: isSelected ? primaryBlue : textDark,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t['label'] as String,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: isSelected ? primaryBlue : textDark,
+                        ),
+                      ),
+                      Text(
+                        t['desc'] as String,
+                        style: const TextStyle(
+                            fontSize: 10, color: textGrey),
+                      ),
+                    ],
                   ),
                 ),
                 if (isSelected)
@@ -782,22 +1081,26 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
     TextEditingController activeController;
     String templateName;
     Color templateColor;
+    String templateKey;
 
     switch (_selectedTemplate) {
       case 'diterima':
         activeController = _msgDiterimaController;
         templateName = 'Pengajuan Diterima';
         templateColor = green;
+        templateKey = 'diterima';
         break;
       case 'ditolak':
         activeController = _msgDitolakController;
         templateName = 'Pengajuan Ditolak';
         templateColor = red;
+        templateKey = 'ditolak';
         break;
       default:
         activeController = _msgPendaftaranController;
         templateName = 'Konfirmasi Pendaftaran';
         templateColor = primaryBlue;
+        templateKey = 'pendaftaran';
     }
 
     return Column(
@@ -824,6 +1127,13 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                       color: templateColor),
                 ),
               ),
+              // Info format WA
+              Tooltip(
+                message:
+                    'Gunakan *teks* untuk bold, _teks_ untuk italic',
+                child: Icon(Icons.help_outline,
+                    color: templateColor, size: 16),
+              ),
             ],
           ),
         ),
@@ -842,16 +1152,14 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
             contentPadding: const EdgeInsets.all(16),
             border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide:
-                    const BorderSide(color: borderColor)),
+                borderSide: const BorderSide(color: borderColor)),
             enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide:
-                    const BorderSide(color: borderColor)),
+                borderSide: const BorderSide(color: borderColor)),
             focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(
-                    color: primaryBlue, width: 1.5)),
+                borderSide:
+                    const BorderSide(color: primaryBlue, width: 1.5)),
           ),
         ),
         const SizedBox(height: 6),
@@ -861,40 +1169,36 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
             valueListenable: activeController,
             builder: (_, value, __) => Text(
               '${value.text.length} karakter',
-              style:
-                  const TextStyle(fontSize: 11, color: textGrey),
+              style: const TextStyle(fontSize: 11, color: textGrey),
             ),
           ),
         ),
         const SizedBox(height: 16),
-        // Tombol simpan + preview — wrap agar aman di mobile
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
+        Row(
           children: [
-            SizedBox(
-              height: 44,
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () => _showSnack(
-                    'Template berhasil disimpan!',
-                    isSuccess: true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryBlue,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+            Expanded(
+              child: SizedBox(
+                height: 44,
+                child: ElevatedButton.icon(
+                  onPressed: () => _handleSaveTemplate(
+                      templateKey, activeController.text),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryBlue,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.save, size: 16),
+                  label: const Text('Simpan Template',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 13)),
                 ),
-                icon: const Icon(Icons.save, size: 16),
-                label: const Text('Simpan Template',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 13)),
               ),
             ),
+            const SizedBox(width: 10),
             SizedBox(
               height: 44,
-              width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: () =>
                     _showPreviewDialog(activeController.text),
@@ -927,32 +1231,328 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
       ['{{institusi}}', 'Institusi pendidikan'],
     ];
 
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: vars.map((v) {
-        return Tooltip(
-          message: v[1],
-          child: ActionChip(
-            label: Text(
-              v[0],
-              style: const TextStyle(
-                  fontSize: 12,
-                  color: primaryBlue,
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.w600),
-            ),
-            backgroundColor: lightBlue,
-            side: const BorderSide(color: Color(0xFFBFDBFE)),
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: v[0]));
-              _showSnack('"${v[0]}" disalin!', isSuccess: true);
-            },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Gunakan variabel berikut di template pesan. Klik untuk salin:',
+          style: TextStyle(fontSize: 12, color: textGrey),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: vars.map((v) {
+            return Tooltip(
+              message: v[1],
+              child: ActionChip(
+                label: Text(
+                  v[0],
+                  style: const TextStyle(
+                      fontSize: 12,
+                      color: primaryBlue,
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.w600),
+                ),
+                backgroundColor: lightBlue,
+                side: const BorderSide(color: Color(0xFFBFDBFE)),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: v[0]));
+                  _showSnack('"${v[0]}" disalin!', isSuccess: true);
+                },
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFEF3C7),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFFFCD34D)),
           ),
-        );
-      }).toList(),
+          child: Row(
+            children: const [
+              Icon(Icons.tips_and_updates,
+                  color: Color(0xFFD97706), size: 16),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Format WA: *teks* = tebal, _teks_ = miring, ~teks~ = coret',
+                  style: TextStyle(
+                      fontSize: 11, color: Color(0xFF92400E)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
+
+// ── Tab 3 : History Tab ───────────────────────────────────────────────────────
+Widget _buildHistoryTab() {
+  final isMobile = MediaQuery.of(context).size.width < 600;
+  return Column(
+    children: [
+      // Header bar
+      Container(
+        color: Colors.white,
+        padding: EdgeInsets.symmetric(
+            horizontal: isMobile ? 16 : 24, vertical: 12),
+        child: Row(
+          children: [
+            const Icon(Icons.history, color: primaryBlue, size: 18),
+            const SizedBox(width: 8),
+            Text(
+              'Total: ${_historyList.length} pesan',
+              style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: textDark),
+            ),
+            const Spacer(),
+            // Tombol refresh
+            IconButton(
+              icon: _isLoadingHistory
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: primaryBlue))
+                  : const Icon(Icons.refresh, color: primaryBlue, size: 20),
+              onPressed: _isLoadingHistory ? null : _loadHistory,
+              tooltip: 'Refresh',
+            ),
+            // Tombol hapus semua
+            if (_historyList.isNotEmpty)
+              TextButton.icon(
+                onPressed: () => _konfirmasiHapusHistory(),
+                icon: const Icon(Icons.delete_outline,
+                    size: 16, color: Colors.red),
+                label: const Text('Hapus Semua',
+                    style: TextStyle(fontSize: 12, color: Colors.red)),
+              ),
+          ],
+        ),
+      ),
+      const Divider(height: 1, color: borderColor),
+
+      // List history
+      Expanded(
+        child: _isLoadingHistory
+            ? const Center(
+                child: CircularProgressIndicator(color: primaryBlue))
+            : _historyList.isEmpty
+                ? _buildHistoryEmpty()
+                : ListView.separated(
+                    padding: EdgeInsets.all(isMobile ? 12 : 20),
+                    itemCount: _historyList.length,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(height: 10),
+                    itemBuilder: (_, i) =>
+                        _buildHistoryItem(_historyList[i], i),
+                  ),
+      ),
+    ],
+  );
+}
+
+Widget _buildHistoryEmpty() {
+  return Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.mark_chat_unread_outlined,
+            size: 64, color: Colors.grey.shade300),
+        const SizedBox(height: 16),
+        const Text(
+          'Belum ada history pengiriman pesan',
+          style: TextStyle(fontSize: 14, color: textGrey),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'History akan muncul setelah pesan dikirim',
+          style: TextStyle(fontSize: 12, color: textGrey),
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _buildHistoryItem(Map<String, dynamic> item, int index) {
+  final berhasil = item['berhasil'] == true;
+  final waktu = DateTime.tryParse(item['waktu'] ?? '');
+  final waktuStr = waktu != null
+      ? '${waktu.day.toString().padLeft(2, '0')}/'
+        '${waktu.month.toString().padLeft(2, '0')}/'
+        '${waktu.year}  '
+        '${waktu.hour.toString().padLeft(2, '0')}:'
+        '${waktu.minute.toString().padLeft(2, '0')}'
+      : '-';
+
+  return Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(
+        color: berhasil
+            ? const Color(0xFF86EFAC)
+            : const Color(0xFFFCA5A5),
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withOpacity(0.03),
+          blurRadius: 6,
+          offset: const Offset(0, 2),
+        ),
+      ],
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Icon status
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: berhasil
+                ? const Color(0xFFDCFCE7)
+                : const Color(0xFFFEE2E2),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            berhasil ? Icons.check : Icons.close,
+            color: berhasil ? green : red,
+            size: 16,
+          ),
+        ),
+        const SizedBox(width: 12),
+
+        // Info pesan
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  // Nomor tujuan
+                  const Icon(Icons.phone, size: 13, color: textGrey),
+                  const SizedBox(width: 4),
+                  Text(
+                    item['nomor'] ?? '-',
+                    style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: textDark),
+                  ),
+                  const Spacer(),
+                  // Badge status
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: berhasil
+                          ? const Color(0xFFDCFCE7)
+                          : const Color(0xFFFEE2E2),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      berhasil ? 'Terkirim' : 'Gagal',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: berhasil ? green : red,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              // Preview isi pesan
+              Text(
+                item['pesan'] ?? '-',
+                style: const TextStyle(
+                    fontSize: 12, color: textGrey, height: 1.4),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  // Keterangan error jika gagal
+                  if (!berhasil) ...[
+                    const Icon(Icons.info_outline,
+                        size: 12, color: Colors.red),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        item['keterangan'] ?? '',
+                        style: const TextStyle(
+                            fontSize: 11, color: Colors.red),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ] else
+                    const Spacer(),
+                  // Waktu kirim
+                  const Icon(Icons.access_time,
+                      size: 12, color: textGrey),
+                  const SizedBox(width: 4),
+                  Text(
+                    waktuStr,
+                    style: const TextStyle(
+                        fontSize: 11, color: textGrey),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+void _konfirmasiHapusHistory() {
+  showDialog(
+    context: context,
+    builder: (_) => AlertDialog(
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12)),
+      title: const Text('Hapus Semua History?',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      content: const Text(
+          'Semua history pengiriman pesan akan dihapus permanen.',
+          style: TextStyle(fontSize: 13, color: textGrey)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal',
+              style: TextStyle(color: textGrey)),
+        ),
+        ElevatedButton(
+          onPressed: () async {
+            Navigator.pop(context);
+            await WaService.clearHistory();
+            _loadHistory();
+            _showSnack('History berhasil dihapus');
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.red,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8)),
+          ),
+          child: const Text('Hapus'),
+        ),
+      ],
+    ),
+  );
+}
 
   // ── Shared Helpers ───────────────────────────────────────────────────────
   Widget _buildCard({
@@ -982,12 +1582,14 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
             children: [
               Icon(icon, color: primaryBlue, size: 18),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: textDark),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: textDark),
+                ),
               ),
             ],
           ),
@@ -1004,9 +1606,7 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
     return Text(
       text,
       style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: textDark),
+          fontSize: 13, fontWeight: FontWeight.w600, color: textDark),
     );
   }
 
@@ -1026,8 +1626,7 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
           borderSide: const BorderSide(color: borderColor)),
       focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide:
-              const BorderSide(color: primaryBlue, width: 1.5)),
+          borderSide: const BorderSide(color: primaryBlue, width: 1.5)),
     );
   }
 
@@ -1041,27 +1640,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8)),
-        duration: const Duration(seconds: 2),
+        duration: const Duration(seconds: 3),
       ),
-    );
-  }
-
-  void _handleSave() async {
-    setState(() => _isSaving = true);
-    await Future.delayed(const Duration(milliseconds: 1500));
-    setState(() => _isSaving = false);
-    _showSnack('Konfigurasi berhasil disimpan!', isSuccess: true);
-  }
-
-  void _handleTest() async {
-    setState(() => _isTesting = true);
-    await Future.delayed(const Duration(milliseconds: 2000));
-    setState(() => _isTesting = false);
-    _showSnack(
-      _isConnected
-          ? 'Pesan uji berhasil dikirim!'
-          : 'Koneksi gagal. Periksa API Key.',
-      isSuccess: _isConnected,
     );
   }
 
@@ -1073,7 +1653,7 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16)),
         child: Container(
-          width: isMobile ? double.infinity : 360,
+          width: isMobile ? double.infinity : 380,
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1081,8 +1661,7 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
             children: [
               const Row(
                 children: [
-                  Icon(Icons.chat,
-                      color: Color(0xFF25D366), size: 24),
+                  Icon(Icons.chat, color: Color(0xFF25D366), size: 24),
                   SizedBox(width: 10),
                   Text(
                     'Preview Pesan WA',
@@ -1093,7 +1672,12 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 6),
+              const Text(
+                'Tampilan dengan contoh data:',
+                style: TextStyle(fontSize: 11, color: textGrey),
+              ),
+              const SizedBox(height: 14),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
@@ -1112,18 +1696,13 @@ class _WaGatewayScreenState extends State<WaGatewayScreen>
                       .replaceAll('{{divisi}}', 'IT')
                       .replaceAll('{{tanggal}}', '09-02-2026')
                       .replaceAll('{{tanggal_mulai}}', '01-03-2026')
+                      .replaceAll('{{tanggal_selesai}}', '31-05-2026')
                       .replaceAll(
-                          '{{tanggal_selesai}}', '31-05-2026')
-                      .replaceAll(
-                          '{{institusi}}', 'Universitas Indonesia'),
+                          '{{institusi}}', 'Universitas Indonesia')
+                      .replaceAll('{{no_telp}}', '08123456789'),
                   style: const TextStyle(
                       fontSize: 13, color: textDark, height: 1.6),
                 ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                '* Variabel diganti dengan contoh data',
-                style: TextStyle(fontSize: 11, color: textGrey),
               ),
               const SizedBox(height: 20),
               Align(
