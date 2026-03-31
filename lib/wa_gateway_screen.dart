@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 class WaGatewayScreen extends StatefulWidget {
   const WaGatewayScreen({Key? key}) : super(key: key);
@@ -81,7 +83,7 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
         setState(() {
           _apiKeyController.text = data['apiKey'] ?? '';
           _endpointController.text = data['endpointUrl'] ?? '';
-          _phoneController.text = data['nomorPengirim'] ?? ''; // Asumsi field ini ada
+          _phoneController.text = data['nomorPengirim'] ?? ''; 
           _testPhoneController.text = data['nomorUjicoba'] ?? '';
           
           if (data['templates'] != null) {
@@ -170,66 +172,106 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
   }
 
   // ===========================================================================
-  // 3. BACKEND LOGIC: SIMULASI UJI COBA
+  // 3. BACKEND LOGIC: SIMULASI UJI COBA (WATZAP API)
   // ===========================================================================
 
   Future<void> _handleTest() async {
-    if (_testPhoneController.text.isEmpty) {
-      _showSnack('Harap isi nomor tujuan uji coba!');
+    if (_testPhoneController.text.isEmpty || _endpointController.text.isEmpty) {
+      _showSnack('Harap isi Endpoint URL dan Nomor Tujuan Uji Coba!');
       return;
     }
 
     setState(() => _isTesting = true);
 
     int startTime = DateTime.now().millisecondsSinceEpoch;
-    
-    // 1. Simulasikan HTTP Request API (Delay koneksi)
-    await Future.delayed(const Duration(milliseconds: 800));
-    
-    int endTime = DateTime.now().millisecondsSinceEpoch;
-    int responseTimeMs = endTime - startTime;
-    
-    // Asumsi gagal jika API tidak diaktifkan
-    bool success = _isConnected; 
+    bool success = false;
+    String errorMsg = "-";
 
     try {
-      WriteBatch batch = FirebaseFirestore.instance.batch();
+      // Pastikan user menyimpan endpoint URL: https://api.watzap.id/v1/send_message
+      final endpoint = _endpointController.text; 
+      final apiKey = _apiKeyController.text; 
+      final numberKey = _phoneController.text; 
+      final targetPhone = _testPhoneController.text; 
 
-      // 2. Buat 3 log uji coba (Pendaftaran, Diterima, Ditolak)
-      List<String> types = ['pendaftaran', 'diterima', 'ditolak'];
-      for (String type in types) {
-        DocumentReference logRef = FirebaseFirestore.instance.collection('wa_logs').doc();
-        batch.set(logRef, {
-          'dikirimPada': FieldValue.serverTimestamp(),
-          'errorMessage': success ? "-" : "API Gateway Tidak Aktif",
-          'jenisPesan': type,
-          'penerimaNama': "Admin (Uji Coba)",
-          'penerimaNomor': _testPhoneController.text,
-          'responseTime': responseTimeMs,
-          'status': success ? "berhasil" : "gagal"
-        });
+      // Ambil contoh pesan dari template pendaftaran untuk diuji coba
+      String pesanUjiCoba = _msgPendaftaranController.text
+          .replaceAll('{{nama}}', 'Admin (Test API)')
+          .replaceAll('{{divisi}}', 'IT')
+          .replaceAll('{{tanggal}}', 'Hari Ini');
+
+      // =====================================================================
+      // 🚀 TEMBAK KE API WATZAP SUNGGUHAN
+      // =====================================================================
+      final response = await http.post(
+        Uri.parse(endpoint),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'api_key': apiKey,
+          'number_key': numberKey,
+          'phone_no': targetPhone, // Watzap WAJIB menggunakan key 'phone_no'
+          'message': pesanUjiCoba,
+        }),
+      );
+
+      int endTime = DateTime.now().millisecondsSinceEpoch;
+      int responseTimeMs = endTime - startTime;
+
+      // Evaluasi respon dari server Watzap
+      if (response.statusCode == 200) {
+        final resBody = jsonDecode(response.body);
+        
+        // Watzap membalas sukses dengan nilai "status" = "200" (String) atau 200 (int)
+        if (resBody['status'] == '200' || resBody['status'] == 200) {
+          success = true;
+        } else {
+          success = false;
+          errorMsg = resBody['message'] ?? "Ditolak oleh server Watzap";
+        }
+      } else {
+        success = false;
+        errorMsg = "Error HTTP ${response.statusCode}: ${response.body}";
       }
 
-      // 3. Simpan nomor uji coba & Update statistik (menggunakan kalkulasi aman dari tabrakan)
+      // =====================================================================
+      // 💾 UPDATE STATISTIK & LOG KE FIREBASE
+      // =====================================================================
+      WriteBatch batch = FirebaseFirestore.instance.batch();
+
+      // Buat log bukti pengiriman (Dokumen Baru di Koleksi wa_log)
+      DocumentReference logRef = FirebaseFirestore.instance.collection('wa_log').doc();
+      batch.set(logRef, {
+        'dikirimPada': FieldValue.serverTimestamp(),
+        'errorMessage': errorMsg,
+        'jenisPesan': 'ujicoba',
+        'penerimaNama': "Uji Coba Admin",
+        'penerimaNomor': targetPhone,
+        'responseTime': responseTimeMs,
+        'status': success ? "berhasil" : "gagal"
+      });
+
+      // Update statistik dashboard
       DocumentReference gatewayRef = FirebaseFirestore.instance.collection('pengaturan').doc('wa_gateway');
       batch.update(gatewayRef, {
-        'nomorUjicoba': _testPhoneController.text,
-        'statistik.totalTerkirim': FieldValue.increment(3),
-        'statistik.pesanBerhasil': FieldValue.increment(success ? 3 : 0),
-        'statistik.pesanGagal': FieldValue.increment(success ? 0 : 3),
-        'statistik.avgResponseTime': responseTimeMs, // Simpan ms terbaru
+        'nomorUjicoba': targetPhone,
+        'statistik.totalTerkirim': FieldValue.increment(1),
+        'statistik.pesanBerhasil': FieldValue.increment(success ? 1 : 0),
+        'statistik.pesanGagal': FieldValue.increment(success ? 0 : 1),
+        'statistik.avgResponseTime': responseTimeMs,
       });
 
       await batch.commit();
 
       if (mounted) {
         _showSnack(
-          success ? 'Uji coba 3 template pesan BERHASIL dikirim!' : 'Koneksi gagal. Gateway sedang dimatikan.',
+          success ? 'Uji Coba Berhasil! Cek WhatsApp Anda.' : 'Gagal mengirim: $errorMsg',
           isSuccess: success,
         );
       }
     } catch (e) {
-      if (mounted) _showSnack('Terjadi kesalahan sistem: $e');
+      if (mounted) _showSnack('Terjadi kesalahan koneksi API Watzap: $e');
     } finally {
       if (mounted) setState(() => _isTesting = false);
     }
@@ -429,18 +471,17 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
         TextFormField(
           controller: _endpointController,
           style: const TextStyle(fontSize: 13, color: textDark),
-          decoration: _inputDeco('https://api.example.com/send').copyWith(prefixIcon: const Icon(Icons.link, size: 18, color: textGrey)),
+          decoration: _inputDeco('https://api.watzap.id/v1/send_message').copyWith(prefixIcon: const Icon(Icons.link, size: 18, color: textGrey)),
         ),
         const SizedBox(height: 16),
-        _buildLabel('Nomor WhatsApp Pengirim'),
+        _buildLabel('Nomor WhatsApp Pengirim / Number Key'),
         const SizedBox(height: 6),
         TextFormField(
           controller: _phoneController,
-          keyboardType: TextInputType.phone,
           style: const TextStyle(fontSize: 13, color: textDark),
-          decoration: _inputDeco('628xxxxxxxxxx').copyWith(
+          decoration: _inputDeco('Masukkan Number Key Anda').copyWith(
             prefixIcon: const Icon(Icons.phone, size: 18, color: textGrey),
-            helperText: 'Format: 628xxx (tanpa + atau 0 di depan)',
+            helperText: 'Masukkan Number Key dari dashboard Watzap',
             helperStyle: const TextStyle(fontSize: 11, color: textGrey),
           ),
         ),
@@ -475,7 +516,7 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
           controller: _testPhoneController,
           keyboardType: TextInputType.phone,
           style: const TextStyle(fontSize: 13, color: textDark),
-          decoration: _inputDeco('Nomor tujuan uji coba').copyWith(prefixIcon: const Icon(Icons.send_to_mobile, size: 18, color: textGrey)),
+          decoration: _inputDeco('Nomor tujuan uji coba (cth: 0812xxx atau 6281xxx)').copyWith(prefixIcon: const Icon(Icons.send_to_mobile, size: 18, color: textGrey)),
         ),
         const SizedBox(height: 14),
         SizedBox(
