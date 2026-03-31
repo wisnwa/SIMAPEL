@@ -61,23 +61,31 @@ class _LoginScreenState extends State<LoginScreen>
           .get();
 
       if (userQuery.docs.isNotEmpty) {
-        var userData = userQuery.docs.first.data() as Map<String, dynamic>;
+        var doc = userQuery.docs.first;
+        var userData = doc.data() as Map<String, dynamic>;
         String role = userData['role'] ?? '';
 
-        // Validasi apakah user adalah Admin
-        if (role == 'Admin') {
-          if (mounted) {
-            _showSnackBar("Login Berhasil! Selamat Datang.", Colors.green);
+        if (mounted) {
+          _showSnackBar("Login Berhasil! Selamat Datang.", Colors.green);
 
-            // NAVIGASI DENGAN ARGUMENTS (Sinkron dengan main.dart)
+          // LOGIKA ROUTING BERDASARKAN ROLE
+          if (role == 'Admin') {
             Navigator.pushReplacementNamed(
               context,
               '/admin_dashboard',
               arguments: email,
             );
+          } else if (role == 'User') {
+            // Import perlu ditambah di atas jika memakai push biasa, 
+            // Atau jika menggunakan route named, tambahkan di main.dart
+            Navigator.pushReplacementNamed(
+              context,
+              '/user_dashboard', // Kita akan daftarkan rute ini di main.dart
+              arguments: doc.id, // Lempar idUser (misal: user_001) ke dashboard user
+            );
+          } else {
+            _showSnackBar("Role tidak dikenali. Hubungi sistem admin.", Colors.red);
           }
-        } else {
-          _showSnackBar("Akses Ditolak: Anda bukan Admin.", Colors.red);
         }
       } else {
         _showSnackBar("Email atau Password salah.", Colors.red);

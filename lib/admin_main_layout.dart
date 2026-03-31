@@ -1,3 +1,4 @@
+import 'dart:convert'; // Tambahan untuk konversi Base64
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:simapel/dahsboard_screen.dart';
@@ -60,12 +61,9 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     super.dispose();
   }
 
-  // FIXED: Fungsi navigasi pusat yang mendukung ID opsional
   void navigateTo(String route, {String? id}) {
     setState(() {
       currentRoute = route;
-      // Simpan ID jika ada (seperti saat klik 'Lihat Detail' di ManageUserScreen)
-      // Reset ID jika pindah ke menu utama lainnya agar tidak tertinggal data lama
       selectedUserId = id;
 
       if (isMobileDrawerOpen) _closeMobileDrawer();
@@ -194,6 +192,7 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     );
   }
 
+  // UPDATED: Sekarang mendukung Foto Base64
   Widget _buildProfileArea({required bool isMobile}) {
     return InkWell(
       onTap: () => navigateTo('Profile'),
@@ -205,10 +204,18 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
             CircleAvatar(
               radius: 18,
               backgroundColor: const Color(0xFF0066B3),
-              child: Text(
-                adminData?['nama']?[0].toUpperCase() ?? "A",
-                style: const TextStyle(color: Colors.white, fontSize: 14),
-              ),
+              // LOGIKA BASE64: Jika ada data foto, render menggunakan MemoryImage
+              backgroundImage: (adminData?['photoBase64'] != null &&
+                      adminData?['photoBase64'] != "")
+                  ? MemoryImage(base64Decode(adminData?['photoBase64']))
+                  : null,
+              child: (adminData?['photoBase64'] == null ||
+                      adminData?['photoBase64'] == "")
+                  ? Text(
+                      adminData?['nama']?[0].toUpperCase() ?? "A",
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                    )
+                  : null,
             ),
             if (!isMobile) ...[
               const SizedBox(width: 12),
@@ -271,11 +278,11 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
               _buildSidebarItem(Icons.dashboard, 'Dashboard', expanded,
                   () => navigateTo('Dashboard')),
               _buildSidebarDropdown(Icons.people, 'Manajemen',
-                  ['User', 'Divisi', 'Permohonan Magang'], expanded),
+                  ['User', 'Divisi', 'Permohonan Magang', 'Agenda'], expanded),
               _buildSidebarDropdown(
                   Icons.monitor, 'Monitoring', ['Presensi'], expanded),
               _buildSidebarDropdown(Icons.settings, 'Pengaturan',
-                  ['WA Gateway API', 'Face ID & Geo', 'Agenda'], expanded),
+                  ['WA Gateway API', 'Face ID & Geo'], expanded),
             ],
           ),
         ),
@@ -308,16 +315,14 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
         return ManageUserScreen(onNavigate: navigateTo);
       case 'Create User':
         return CreateUserScreen(onNavigate: navigateTo);
-
-      // FIXED: Implementasi rute Detail User dengan ID
       case 'Detail User':
         return DetailUserScreen(
             onNavigate: navigateTo, userId: selectedUserId ?? "");
-
       case 'Permohonan Magang':
         return ManagePermohonanScreen(onNavigate: navigateTo);
       case 'Detail Permohonan':
-        return DetailPermohonanScreen(onNavigate: navigateTo);
+        return DetailPermohonanScreen(
+            onNavigate: navigateTo, submissionId: selectedUserId);
       default:
         return const DashboardScreen();
     }
@@ -392,7 +397,6 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
             style: const TextStyle(
                 color: Colors.white, fontWeight: FontWeight.bold)),
         children: children.map((child) {
-          // Logika mencocokkan route aktif untuk highlight menu
           bool isChildActive = false;
           if (child == 'Divisi')
             isChildActive = currentRoute == 'Manajemen Divisi';
