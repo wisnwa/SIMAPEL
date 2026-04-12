@@ -12,6 +12,7 @@ import 'landing_page.dart';
 
 // --- TAMBAHAN IMPORT UNTUK USER ---
 import 'user/user_dashboard_screen.dart'; 
+import 'user/user_face_registration_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,11 +63,13 @@ class MyApp extends StatelessWidget {
         }
         // --- ROUTING DASHBOARD USER ---
         else if (settings.name == '/user_dashboard') {
-          // Tangkap userId (misal: "user_001") yang dikirim dari login_screen
           final String userId = settings.arguments as String? ?? '';
-          return MaterialPageRoute(
-            builder: (context) => UserDashboardScreen(userId: userId),
-          );
+          return MaterialPageRoute(builder: (context) => UserDashboardScreen(userId: userId));
+        }
+        // --- ROUTING REGISTRASI WAJAH AWAL USER ---
+        else if (settings.name == '/user_face_registration') {
+          final String userId = settings.arguments as String? ?? '';
+          return MaterialPageRoute(builder: (context) => UserFaceRegistrationScreen(userId: userId));
         }
         
         // Jika rute tidak ditemukan

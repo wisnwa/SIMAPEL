@@ -6,7 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+
+// --- IMPORT UNTUK LEAFLET (OPENSTREETMAP) ---
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'dart:js_interop';
 import 'package:flutter/foundation.dart'; 
@@ -56,20 +59,22 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
 
   CameraController? _cameraController;
   bool _isCameraInitialized = false;
-  bool _isPreviewActive = false; // <-- STATE BARU: Untuk kontrol On/Off Kamera
+  bool _isPreviewActive = false;
   String _matchStatus = 'menunggu'; 
   Timer? _faceScanTimer;
 
-  // --- STATE GEOFENCING ---
+  // --- STATE GEOFENCING (LEAFLET) ---
   final _namaLokasiController = TextEditingController();
-  final _latController = TextEditingController(text: '-6.200000');
-  final _lngController = TextEditingController(text: '106.816666');
+  final _latController = TextEditingController(text: '-7.198165'); // Set default area (cth: Surabaya/Pelindo)
+  final _lngController = TextEditingController(text: '112.733109');
   final _radiusController = TextEditingController(text: '100');
   
   List<LokasiAbsen> _daftarLokasi = [];
-  double _pickedLat = -6.200000;
-  double _pickedLng = 106.816666;
-  GoogleMapController? _mapController;
+  double _pickedLat = -7.198165;
+  double _pickedLng = 112.733109;
+  
+  // Controller Peta Leaflet
+  final MapController _mapController = MapController();
 
   bool _isLoading = true;
   bool _isSaving = false;
@@ -89,7 +94,6 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _loadDataFromFirebase();
-    // Kamera TIDAK dinyalakan di awal, menunggu tombol "Aktifkan Preview" ditekan.
   }
 
   @override
@@ -101,6 +105,7 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
     _latController.dispose();
     _lngController.dispose();
     _radiusController.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
@@ -209,11 +214,8 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
   }
 
   // --- LOGIKA KAMERA & FACE-API.JS LIVE MATCHING ---
-  
-  // Fungsi Kontrol Tombol On/Off Kamera
   Future<void> _togglePreview() async {
     if (_isPreviewActive) {
-      // MATIKAN KAMERA
       _faceScanTimer?.cancel();
       await _cameraController?.dispose();
       setState(() {
@@ -222,7 +224,6 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
         _matchStatus = 'menunggu';
       });
     } else {
-      // NYALAKAN KAMERA
       setState(() => _isLoading = true);
       await _initCamera();
       setState(() {
@@ -282,11 +283,6 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
       final distanceJS = compareFacesJS(dbArray, jsArrayLive);
       final double distance = distanceJS.toDartDouble;
       
-      // LOGIKA KOREKSI THRESHOLD / SENSITIVITAS (DIBALIK)
-      // Jarak (distance) Euclidean face-api standar = 0.6. 
-      // Semakin kecil jaraknya, semakin mirip orangnya.
-      // Jika Slider di-set Ketat (0.8), maka batas jarak yang lolos jadi kecil (0.3).
-      // Jika Slider di-set Longgar (0.2), maka batas jarak yang lolos jadi besar (0.9).
       double maxAllowedDistance = 1.1 - _sensitivity;
 
       if (mounted) {
@@ -361,6 +357,7 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
     );
   }
 
+  // --- TAB 1: FACE ID ---
   Widget _buildFaceIdTab() {
     final padding = _isMobile ? 16.0 : 24.0;
     return SingleChildScrollView(
@@ -549,7 +546,6 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
           decoration: BoxDecoration(color: const Color(0xFF1E2B3C), borderRadius: BorderRadius.circular(12)),
           child: Column(
             children: [
-              // FOTO REFERENSI (Tampil di atas kamera)
               if (_adminFotoBase64 != null)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -568,7 +564,6 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
                 ),
               const SizedBox(height: 12),
 
-              // KAMERA PREVIEW
               Stack(
                 alignment: Alignment.center,
                 children: [
@@ -598,7 +593,6 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
               ),
               const SizedBox(height: 12),
 
-              // TOMBOL KONTROL KAMERA
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
@@ -630,6 +624,7 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
     );
   }
 
+  // --- TAB 2: GEOFENCING (LEAFLET Peta) ---
   Widget _buildGeoTab() {
     final padding = _isMobile ? 16.0 : 24.0;
     return SingleChildScrollView(
@@ -641,7 +636,7 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
                   children: [
                     _buildCard(title: 'Input Koordinat Manual', icon: Icons.edit_location_alt, child: _buildGeoForm()),
                     const SizedBox(height: 16),
-                    _buildCard(title: 'Pilih via Peta (Google Maps)', icon: Icons.map, child: _buildMapPicker()),
+                    _buildCard(title: 'Pilih via Peta', icon: Icons.map, child: _buildMapPicker()),
                   ],
                 )
               : Row(
@@ -649,7 +644,7 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
                   children: [
                     Expanded(flex: 2, child: _buildCard(title: 'Input Koordinat Manual', icon: Icons.edit_location_alt, child: _buildGeoForm())),
                     const SizedBox(width: 20),
-                    Expanded(flex: 3, child: _buildCard(title: 'Pilih via Peta (Google Maps)', icon: Icons.map, child: _buildMapPicker())),
+                    Expanded(flex: 3, child: _buildCard(title: 'Pilih via Peta', icon: Icons.map, child: _buildMapPicker())),
                   ],
                 ),
           SizedBox(height: _isMobile ? 16 : 24),
@@ -669,15 +664,15 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
         const SizedBox(height: 14),
         const Text('Latitude', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textDark)),
         const SizedBox(height: 6),
-        TextFormField(controller: _latController, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), style: const TextStyle(fontSize: 13, color: textDark, fontFamily: 'monospace'), decoration: _inputDeco('-6.200000').copyWith(prefixIcon: const Icon(Icons.south, size: 18, color: textGrey)), onChanged: (val) { final p = double.tryParse(val); if (p != null) setState(() { _pickedLat = p; _moveMapCamera();}); }),
+        TextFormField(controller: _latController, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), style: const TextStyle(fontSize: 13, color: textDark, fontFamily: 'monospace'), decoration: _inputDeco('-7.198165').copyWith(prefixIcon: const Icon(Icons.south, size: 18, color: textGrey)), onChanged: (val) { final p = double.tryParse(val); if (p != null) setState(() { _pickedLat = p; _moveMapCamera();}); }),
         const SizedBox(height: 14),
         const Text('Longitude', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textDark)),
         const SizedBox(height: 6),
-        TextFormField(controller: _lngController, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), style: const TextStyle(fontSize: 13, color: textDark, fontFamily: 'monospace'), decoration: _inputDeco('106.816666').copyWith(prefixIcon: const Icon(Icons.east, size: 18, color: textGrey)), onChanged: (val) { final p = double.tryParse(val); if (p != null) setState(() { _pickedLng = p; _moveMapCamera();}); }),
+        TextFormField(controller: _lngController, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), style: const TextStyle(fontSize: 13, color: textDark, fontFamily: 'monospace'), decoration: _inputDeco('112.733109').copyWith(prefixIcon: const Icon(Icons.east, size: 18, color: textGrey)), onChanged: (val) { final p = double.tryParse(val); if (p != null) setState(() { _pickedLng = p; _moveMapCamera();}); }),
         const SizedBox(height: 14),
         const Text('Radius Toleransi (meter)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textDark)),
         const SizedBox(height: 6),
-        TextFormField(controller: _radiusController, keyboardType: TextInputType.number, style: const TextStyle(fontSize: 13, color: textDark), decoration: _inputDeco('100').copyWith(prefixIcon: const Icon(Icons.radar, size: 18, color: textGrey))),
+        TextFormField(controller: _radiusController, keyboardType: TextInputType.number, style: const TextStyle(fontSize: 13, color: textDark), decoration: _inputDeco('100').copyWith(prefixIcon: const Icon(Icons.radar, size: 18, color: textGrey)), onChanged: (val) => setState((){})),
         const SizedBox(height: 20),
         SizedBox(
           width: double.infinity, height: 44,
@@ -695,7 +690,9 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
     );
   }
 
-  void _moveMapCamera() { if (_mapController != null) _mapController!.animateCamera(CameraUpdate.newLatLng(LatLng(_pickedLat, _pickedLng))); }
+  void _moveMapCamera() { 
+    _mapController.move(LatLng(_pickedLat, _pickedLng), _mapController.camera.zoom); 
+  }
 
   Widget _buildMapPicker() {
     return Column(
@@ -703,19 +700,56 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
       children: [
         Container(
           padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: lightBlue, borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFFBFDBFE))),
-          child: const Row(children: [Icon(Icons.touch_app, color: primaryBlue, size: 16), SizedBox(width: 8), Expanded(child: Text('Tap area di peta untuk auto-fill koordinat', style: TextStyle(fontSize: 11, color: primaryBlue)))]),
+          child: const Row(children: [Icon(Icons.touch_app, color: primaryBlue, size: 16), SizedBox(width: 8), Expanded(child: Text('Tap area di peta untuk otomatis mengisi koordinat, Pin dan Radius akan mengikuti posisi jari Anda.', style: TextStyle(fontSize: 11, color: primaryBlue)))]),
         ),
         const SizedBox(height: 16),
         Container(
           width: double.infinity, height: 400, decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: borderColor, width: 1.5)),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: GoogleMap(
-              initialCameraPosition: CameraPosition(target: LatLng(_pickedLat, _pickedLng), zoom: 15),
-              onMapCreated: (controller) => _mapController = controller,
-              markers: {Marker(markerId: const MarkerId('picked_loc'), position: LatLng(_pickedLat, _pickedLng), icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed))},
-              circles: {Circle(circleId: const CircleId('radius_circle'), center: LatLng(_pickedLat, _pickedLng), radius: (double.tryParse(_radiusController.text) ?? 100).toDouble(), fillColor: primaryBlue.withOpacity(0.2), strokeColor: primaryBlue, strokeWidth: 2)},
-              onTap: (LatLng pos) => setState(() { _pickedLat = pos.latitude; _pickedLng = pos.longitude; _latController.text = _pickedLat.toStringAsFixed(6); _lngController.text = _pickedLng.toStringAsFixed(6); }),
+            child: FlutterMap(
+              mapController: _mapController,
+              options: MapOptions(
+                initialCenter: LatLng(_pickedLat, _pickedLng),
+                initialZoom: 15.0,
+                onTap: (tapPosition, point) {
+                  setState(() {
+                    _pickedLat = point.latitude;
+                    _pickedLng = point.longitude;
+                    _latController.text = _pickedLat.toStringAsFixed(6);
+                    _lngController.text = _pickedLng.toStringAsFixed(6);
+                  });
+                },
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.example.simapel',
+                ),
+                CircleLayer(
+                  circles: [
+                    CircleMarker(
+                      point: LatLng(_pickedLat, _pickedLng),
+                      radius: (double.tryParse(_radiusController.text) ?? 100).toDouble(),
+                      useRadiusInMeter: true,
+                      color: primaryBlue.withOpacity(0.2),
+                      borderColor: primaryBlue,
+                      borderStrokeWidth: 2,
+                    )
+                  ],
+                ),
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: LatLng(_pickedLat, _pickedLng),
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.topCenter, // Membuat dasar pin nempel pas di titik
+                      child: const Icon(Icons.location_on, color: Colors.red, size: 40),
+                    )
+                  ],
+                ),
+              ],
             ),
           ),
         ),
@@ -741,63 +775,70 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
         border: Border.all(color: borderColor),
       ),
       clipBehavior: Clip.hardEdge,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          headingRowColor: MaterialStateProperty.all(primaryBlue),
-          columnSpacing: 24,
-          columns: const [
-            DataColumn(label: Text('No', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-            DataColumn(label: Text('Nama Lokasi', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-            DataColumn(label: Text('Koordinat (Lat, Lng)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-            DataColumn(label: Text('Radius', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-            DataColumn(label: Text('Status Geofence', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-            DataColumn(label: Text('Aksi', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-          ],
-          rows: _daftarLokasi.asMap().entries.map((e) {
-            int index = e.key;
-            LokasiAbsen lokasi = e.value;
-            
-            return DataRow(cells: [
-              DataCell(Text('${index + 1}')),
-              DataCell(Text(lokasi.nama, style: const TextStyle(fontWeight: FontWeight.w600, color: textDark))),
-              DataCell(Text('${lokasi.lat}, ${lokasi.lng}', style: const TextStyle(fontFamily: 'monospace', fontSize: 13))),
-              DataCell(Text('${lokasi.radius} meter', style: const TextStyle(color: primaryBlue, fontWeight: FontWeight.bold))),
-              DataCell(
-                Switch(
-                  value: lokasi.aktif,
-                  activeColor: green,
-                  onChanged: (val) {
-                    setState(() => lokasi.aktif = val);
-                    _saveLokasiToFirebase();
-                  },
-                ),
-              ),
-              DataCell(
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
-                      tooltip: 'Edit Lokasi',
-                      onPressed: () => _showEditLokasiDialog(lokasi),
-                      visualDensity: VisualDensity.compact,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: constraints.maxWidth),
+              child: DataTable(
+                headingRowColor: MaterialStateProperty.all(primaryBlue),
+                columnSpacing: 24,
+                columns: const [
+                  DataColumn(label: Text('No', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('Nama Lokasi', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('Koordinat (Lat, Lng)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('Radius', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('Status Geofence', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('Aksi', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+                ],
+                rows: _daftarLokasi.asMap().entries.map((e) {
+                  int index = e.key;
+                  LokasiAbsen lokasi = e.value;
+                  
+                  return DataRow(cells: [
+                    DataCell(Text('${index + 1}')),
+                    DataCell(Text(lokasi.nama, style: const TextStyle(fontWeight: FontWeight.w600, color: textDark))),
+                    DataCell(Text('${lokasi.lat}, ${lokasi.lng}', style: const TextStyle(fontFamily: 'monospace', fontSize: 13))),
+                    DataCell(Text('${lokasi.radius} meter', style: const TextStyle(color: primaryBlue, fontWeight: FontWeight.bold))),
+                    DataCell(
+                      Switch(
+                        value: lokasi.aktif,
+                        activeColor: green,
+                        onChanged: (val) {
+                          setState(() => lokasi.aktif = val);
+                          _saveLokasiToFirebase();
+                        },
+                      ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-                      tooltip: 'Hapus Lokasi',
-                      onPressed: () {
-                        setState(() => _daftarLokasi.remove(lokasi));
-                        _saveLokasiToFirebase();
-                      },
-                      visualDensity: VisualDensity.compact,
+                    DataCell(
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
+                            tooltip: 'Edit Lokasi',
+                            onPressed: () => _showEditLokasiDialog(lokasi),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete, color: Colors.red, size: 20),
+                            tooltip: 'Hapus Lokasi',
+                            onPressed: () {
+                              setState(() => _daftarLokasi.remove(lokasi));
+                              _saveLokasiToFirebase();
+                            },
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
+                  ]);
+                }).toList(),
               ),
-            ]);
-          }).toList(),
-        ),
+            ),
+          );
+        },
       ),
     );
   }

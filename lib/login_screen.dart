@@ -76,13 +76,34 @@ class _LoginScreenState extends State<LoginScreen>
               arguments: email,
             );
           } else if (role == 'User') {
-            // Import perlu ditambah di atas jika memakai push biasa, 
-            // Atau jika menggunakan route named, tambahkan di main.dart
-            Navigator.pushReplacementNamed(
-              context,
-              '/user_dashboard', // Kita akan daftarkan rute ini di main.dart
-              arguments: doc.id, // Lempar idUser (misal: user_001) ke dashboard user
-            );
+            // LOGIKA PENGECEKAN DATA WAJAH (ENROLLMENT)
+            bool needsRegistration = true; // Anggap butuh daftar wajah dulu
+
+            if (userData.containsKey('fotovalidation64') && userData.containsKey('face_embedding')) {
+              String foto = (userData['fotovalidation64'] ?? '').toString();
+              var embedding = userData['face_embedding'];
+
+              // Jika foto tidak kosong DAN embedding berupa list yang ada isinya
+              if (foto.isNotEmpty && embedding != null && embedding is List && embedding.isNotEmpty) {
+                needsRegistration = false; // Berarti wajah sudah pernah didaftarkan
+              }
+            }
+
+            if (needsRegistration) {
+              // Lempar ke halaman registrasi wajah jika belum ada data
+              Navigator.pushReplacementNamed(
+                context,
+                '/user_face_registration',
+                arguments: doc.id,
+              );
+            } else {
+              // Jika sudah aman, langsung ke dashboard
+              Navigator.pushReplacementNamed(
+                context,
+                '/user_dashboard',
+                arguments: doc.id,
+              );
+            }
           } else {
             _showSnackBar("Role tidak dikenali. Hubungi sistem admin.", Colors.red);
           }
