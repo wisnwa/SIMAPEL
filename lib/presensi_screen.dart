@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:csv/csv.dart';
 import 'package:universal_html/html.dart' as html;
 import 'dart:convert';
-import 'package:url_launcher/url_launcher.dart'; // ← untuk membuka link lampiran
+import 'package:url_launcher/url_launcher.dart';
 
 class PresensiScreen extends StatefulWidget {
   const PresensiScreen({Key? key}) : super(key: key);
@@ -36,6 +36,16 @@ class _PresensiScreenState extends State<PresensiScreen> {
   @override
   void initState() {
     super.initState();
+    // === INISIALISASI FILTER TANGGAL = HARI INI ===
+    final DateTime now = DateTime.now();
+    final DateTime todayStart = DateTime(now.year, now.month, now.day);
+    final DateTime todayEnd =
+        DateTime(now.year, now.month, now.day, 23, 59, 59);
+    startDate = todayStart;
+    endDate = todayEnd;
+    // Format untuk ditampilkan di TextField
+    _dateController.text = DateFormat('dd MMM yyyy').format(todayStart);
+    // =============================================
     _fetchMasterData();
   }
 

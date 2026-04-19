@@ -39,6 +39,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _alfa = 0, _izin = 0, _sakit = 0, _hadir = 0;
   bool _isLoadingPresensi = true;
 
+  // 🔹 Data presensi hasil filter (untuk detail status)
+  List<Map<String, dynamic>> _currentAbsensiData = [];
+
   // ── State Agenda ─────────────────────────────────────────────────────────
   List<Map<String, dynamic>> _agendaList = [];
   bool _isLoadingAgenda = true;
@@ -147,6 +150,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         .snapshots()
         .listen((snap) {
       int alfa = 0, izin = 0, sakit = 0, hadir = 0;
+      List<Map<String, dynamic>> tempData = [];
 
       for (var doc in snap.docs) {
         final data = doc.data();
@@ -157,6 +161,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         if (_selectedDivisiId != 'Semua' && divisiId != _selectedDivisiId) {
           continue;
         }
+
+        // Simpan data yang lolos filter
+        final item = Map<String, dynamic>.from(data);
+        item['namaUser'] = data['nama'] ?? 'Tidak diketahui';
+        item['divisiName'] = _getNamaDivisi(divisiId);
+        tempData.add(item);
 
         final status = (data['status'] ?? '').toString().toLowerCase();
         switch (status) {
@@ -181,6 +191,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _izin = izin;
           _sakit = sakit;
           _hadir = hadir;
+          _currentAbsensiData = tempData;
           _isLoadingPresensi = false;
         });
       }
@@ -306,6 +317,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  // 🔹 Menampilkan dialog daftar nama berdasarkan status
+  void _showStatusDetail(String status) {
+    final List<Map<String, dynamic>> filtered =
+        _currentAbsensiData.where((item) {
+      final itemStatus = (item['status'] ?? '').toString().toLowerCase();
+      return itemStatus == status.toLowerCase();
+    }).toList();
+
+    if (filtered.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Tidak ada peserta dengan status $status')),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Peserta $status'),
+        content: Container(
+          width: double.maxFinite,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: filtered.length,
+            itemBuilder: (_, i) {
+              final nama = filtered[i]['namaUser'] ?? 'Tidak diketahui';
+              final divisi = filtered[i]['divisiName'] ?? '';
+              return ListTile(
+                leading: const Icon(Icons.person, color: primaryBlue),
+                title: Text(nama),
+                subtitle: divisi.isNotEmpty ? Text(divisi) : null,
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ===========================================================================
   // BUILD
   // ===========================================================================
@@ -414,26 +470,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       mainAxisSpacing: 12,
                       childAspectRatio: 1.6,
                       children: [
+                        _buildStatusCard('ALFA', _alfa, const Color(0xFFF4B400),
+                            () => _showStatusDetail('alfa')),
+                        _buildStatusCard('IZIN', _izin, const Color(0xFF4285F4),
+                            () => _showStatusDetail('izin')),
                         _buildStatusCard(
-                            'ALFA', _alfa, const Color(0xFFF4B400)),
+                            'SAKIT',
+                            _sakit,
+                            const Color(0xFFDB4437),
+                            () => _showStatusDetail('sakit')),
                         _buildStatusCard(
-                            'IZIN', _izin, const Color(0xFF4285F4)),
-                        _buildStatusCard(
-                            'SAKIT', _sakit, const Color(0xFFDB4437)),
-                        _buildStatusCard(
-                            'HADIR', _hadir, const Color(0xFF0F9D58)),
+                            'HADIR',
+                            _hadir,
+                            const Color(0xFF0F9D58),
+                            () => _showStatusDetail('hadir')),
                       ],
                     )
                   : Row(
                       children: [
                         _buildStatusCardExpanded(
-                            'ALFA', _alfa, const Color(0xFFF4B400)),
+                            'ALFA',
+                            _alfa,
+                            const Color(0xFFF4B400),
+                            () => _showStatusDetail('alfa')),
                         _buildStatusCardExpanded(
-                            'IZIN', _izin, const Color(0xFF4285F4)),
+                            'IZIN',
+                            _izin,
+                            const Color(0xFF4285F4),
+                            () => _showStatusDetail('izin')),
                         _buildStatusCardExpanded(
-                            'SAKIT', _sakit, const Color(0xFFDB4437)),
+                            'SAKIT',
+                            _sakit,
+                            const Color(0xFFDB4437),
+                            () => _showStatusDetail('sakit')),
                         _buildStatusCardExpanded(
-                            'HADIR', _hadir, const Color(0xFF0F9D58)),
+                            'HADIR',
+                            _hadir,
+                            const Color(0xFF0F9D58),
+                            () => _showStatusDetail('hadir')),
                       ],
                     ),
         ],
@@ -549,79 +623,91 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildStatusCard(String title, int count, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: color.withOpacity(0.35),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          )
-        ],
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(title,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5)),
-          const SizedBox(height: 6),
-          Text('$count',
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800)),
-          const SizedBox(height: 2),
-          Text('user',
-              style: TextStyle(
-                  color: Colors.white.withOpacity(0.8), fontSize: 11)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatusCardExpanded(String title, int count, Color color) {
-    return Expanded(
+  // 🔹 Status card untuk mobile (dengan onTap)
+  Widget _buildStatusCard(
+      String title, int count, Color color, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 6),
-        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
               color: color.withOpacity(0.35),
-              blurRadius: 12,
-              offset: const Offset(0, 5),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             )
           ],
         ),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(title,
                 style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.5)),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text('$count',
                 style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 32,
+                    fontSize: 28,
                     fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),
             Text('user',
                 style: TextStyle(
-                    color: Colors.white.withOpacity(0.8), fontSize: 12)),
+                    color: Colors.white.withOpacity(0.8), fontSize: 11)),
           ],
+        ),
+      ),
+    );
+  }
+
+  // 🔹 Status card untuk desktop (dengan onTap)
+  Widget _buildStatusCardExpanded(
+      String title, int count, Color color, VoidCallback onTap) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 6),
+          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: color.withOpacity(0.35),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
+              )
+            ],
+          ),
+          child: Column(
+            children: [
+              Text(title,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5)),
+              const SizedBox(height: 8),
+              Text('$count',
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text('user',
+                  style: TextStyle(
+                      color: Colors.white.withOpacity(0.8), fontSize: 12)),
+            ],
+          ),
         ),
       ),
     );
