@@ -66,7 +66,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
   Future<void> _refreshSilent() async {
     if (_isRefreshing || !mounted) return;
     setState(() => _isRefreshing = true);
-    await _fetchAbsensiSaja();
+    await _fetchAllData();
     if (mounted) setState(() => _isRefreshing = false);
   }
 
@@ -308,7 +308,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
     );
 
     if (!mounted) return;
-    await _fetchAbsensiSaja();
+    await _fetchAllData();
 
     if (result != null && result['sukses'] == true) {
       final tipe = result['tipe'] == 'check_in' ? 'Check In' : 'Check Out';
@@ -362,31 +362,62 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6FA),
+      // Ubah background Scaffold jadi putih agar area status bar senada dengan top bar
+      backgroundColor: Colors.white, 
       body: SafeArea(
-        child: RefreshIndicator(
-          color: primaryBlue,
-          onRefresh: () async {
-            await _fetchAbsensiSaja();
-          },
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            children: [
-              _buildTopBar(),
-              const SizedBox(height: 20),
-              _buildProfileSection(),
-              const SizedBox(height: 20),
-              _buildInfoBoxes(),
-              const SizedBox(height: 24),
-              _buildAbsenceHistory(),
-              const SizedBox(height: 24),
-              _buildTodayStatus(),
-              const SizedBox(height: 24),
-              _buildOtherInternsSection(),
-              const SizedBox(height: 24),
-              _buildAgendaSection(),
-              const SizedBox(height: 40),
-            ],
+        child: Container(
+          color: const Color(0xFFF5F6FA),
+          child: RefreshIndicator(
+            color: primaryBlue,
+            onRefresh: () async {
+              await _fetchAbsensiSaja();
+            },
+            child: ListView(
+              // Hapus padding ListView agar warna Container bisa full selebar layar
+              padding: EdgeInsets.zero, 
+              children: [
+                
+                // --- AREA 1: TOP BAR (Background Putih) ---
+                Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  child: _buildTopBar(),
+                ),
+
+                // --- AREA 2: PROFILE SECTION & INFO BOXES (Background Biru) ---
+                Container(
+                  width: double.infinity,
+                  color: primaryBlue,
+                  // Berikan padding untuk jarak elemen dengan batas container biru
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
+                  child: Column(
+                    children: [
+                      _buildProfileSection(),
+                      const SizedBox(height: 24),
+                      _buildInfoBoxes(), // Kotak dalam ini akan tetap putih
+                    ],
+                  ),
+                ),
+
+                // --- AREA 3: KONTEN UTAMA LAINNYA (Background abu-abu default) ---
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildAbsenceHistory(),
+                      const SizedBox(height: 24),
+                      _buildTodayStatus(),
+                      const SizedBox(height: 24),
+                      _buildOtherInternsSection(),
+                      const SizedBox(height: 24),
+                      _buildAgendaSection(),
+                      const SizedBox(height: 40),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -444,13 +475,14 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
+        // Biarkan gambar logo tetap di sini (jika ingin logo putih, pastikan assetnya diubah jadi logo putih)
         Image.asset('assets/gambar/gambar_1.png', height: 40),
         Row(children: [
-          // ── ICON LONCENG NOTIFIKASI ──────────────────────
           Stack(
             clipBehavior: Clip.none,
             children: [
               IconButton(
+                // UBAH: Icon notifikasi jadi putih
                 icon: const Icon(Icons.notifications_none_rounded, color: primaryBlue, size: 28),
                 onPressed: _showNotificationDialog,
               ),
@@ -464,7 +496,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                     constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
                     child: Text(
                       '$_unreadNotifications',
-                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                      style: const TextStyle(color: primaryBlue, fontSize: 9, fontWeight: FontWeight.bold),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -477,6 +509,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
               child: SizedBox(
                 width: 16,
                 height: 16,
+                // UBAH: Loading jadi putih
                 child: CircularProgressIndicator(color: primaryBlue, strokeWidth: 2),
               ),
             ),
@@ -485,7 +518,11 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
               await Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => UserProfileScreen(userId: widget.userId)));
-              if (mounted) await _fetchAbsensiSaja();
+              // Panggil fetch all data supaya kalau foto diganti langsung ter-update
+              if (mounted) {
+                setState(() => _isLoading = true);
+                await _fetchAllData();
+              }
             },
             child: CircleAvatar(radius: 20, backgroundImage: profileImage, backgroundColor: Colors.white),
           ),
@@ -503,13 +540,22 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
     }
     return Column(
       children: [
-        CircleAvatar(radius: 50, backgroundImage: profileImage, backgroundColor: Colors.grey.shade300),
+        // Tambahan bingkai border putih di sekitar foto agar lebih menyala
+        Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 3), 
+          ),
+          child: CircleAvatar(radius: 50, backgroundImage: profileImage, backgroundColor: Colors.grey.shade300),
+        ),
         const SizedBox(height: 12),
+        // Ubah warna teks Nama menjadi PUTIH
         Text(_userData?['nama'] ?? 'Unknown User',
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1E2B3C)),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white), 
             textAlign: TextAlign.center),
         const SizedBox(height: 4),
-        Text(_userData?['asalKampus'] ?? '-', style: const TextStyle(fontSize: 14, color: Colors.grey)),
+        // Ubah warna teks Universitas menjadi PUTIH transparant (white70)
+        Text(_userData?['asalKampus'] ?? '-', style: const TextStyle(fontSize: 14, color: Colors.white70)),
       ],
     );
   }
@@ -557,6 +603,12 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
   }
 
   Widget _buildAbsenceHistory() {
+    ImageProvider profileImage = const AssetImage('assets/gambar/gambar_1.png');
+    if (_userData != null && _userData!['photoBase64'] != null && _userData!['photoBase64'].toString().isNotEmpty) {
+      try {
+        profileImage = MemoryImage(base64Decode(_userData!['photoBase64']));
+      } catch (_) {}
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -565,17 +617,19 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
           children: [
             const Text("Histori Absensi", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             GestureDetector(
-              onTap: _refreshSilent,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: const Color(0xFFE8F4FD), borderRadius: BorderRadius.circular(8)),
-                child: const Row(children: [
-                  Icon(Icons.refresh, color: primaryBlue, size: 14),
-                  SizedBox(width: 4),
-                  Text('Refresh', style: TextStyle(color: primaryBlue, fontSize: 12, fontWeight: FontWeight.w600)),
-                ]),
-              ),
-            ),
+            onTap: () async {
+              await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => UserProfileScreen(userId: widget.userId)));
+                  
+              // UBAH: Panggil _fetchAllData agar data user (termasuk foto) ikut di-refresh
+              if (mounted) {
+                setState(() => _isLoading = true); // Opsional: Tampilkan loading indikator sejenak
+                await _fetchAllData();
+              }
+            },
+            child: CircleAvatar(radius: 20, backgroundImage: profileImage, backgroundColor: Colors.white),
+          ),
           ],
         ),
         const SizedBox(height: 12),

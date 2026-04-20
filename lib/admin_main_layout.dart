@@ -14,6 +14,7 @@ import 'manage_permohonan_screen.dart';
 import 'detail_permohonan_screen.dart';
 import 'profile_admin_screen.dart';
 import 'agenda_screen.dart';
+import 'dart:async';
 
 /// Breakpoints
 const double kMobileBreakpoint = 600;
@@ -35,6 +36,12 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
 
   // Variabel penampung data dari Firebase
   Map<String, dynamic>? adminData;
+  String? adminDocId;
+  // --- TAMBAHKAN VARIABEL NOTIFIKASI INI ---
+  int _pendingSubmissionsCount = 0;
+  List<Map<String, dynamic>> _pendingSubmissionsList = [];
+  StreamSubscription<QuerySnapshot>? _submissionSubscription;
+  // -----------------------------------------
 
   // Variabel penampung ID untuk Detail Screen
   String? selectedUserId;
@@ -45,6 +52,7 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
   @override
   void initState() {
     super.initState();
+    _listenToPendingSubmissions();
     _drawerAnimController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 280),
@@ -55,10 +63,147 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
     );
   }
 
+  // --- TAMBAHKAN FUNGSI LISTENER INI ---
+  void _listenToPendingSubmissions() {
+    _submissionSubscription = FirebaseFirestore.instance
+        .collection('submissions')
+        .snapshots()
+        .listen((snapshot) {
+      int count = 0;
+      List<Map<String, dynamic>> pendingList = [];
+
+      for (var doc in snapshot.docs) {
+        var data = doc.data() as Map<String, dynamic>;
+        String status = (data['status'] ?? '').toString().toLowerCase();
+
+        // Logika: Jika bukan disetujui dan bukan ditolak, maka dianggap pending/baru
+        if (status != 'disetujui' && status != 'ditolak') {
+          count++;
+          pendingList.add({
+            'id': doc.id,
+            ...data,
+          });
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _pendingSubmissionsCount = count;
+          _pendingSubmissionsList = pendingList;
+        });
+      }
+    });
+  }
+
   @override
   void dispose() {
+    _submissionSubscription?.cancel();
     _drawerAnimController.dispose();
     super.dispose();
+  }
+
+  // --- TAMBAHKAN FUNGSI DIALOG NOTIFIKASI INI ---
+  void _showNotificationDialog() {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Row(
+            children: [
+              Icon(Icons.notifications_active, color: Color(0xFF0066B3)),
+              SizedBox(width: 8),
+              Text("Notifikasi Permohonan",
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          content: SizedBox(
+            width: 400,
+            child: _pendingSubmissionsCount == 0
+                ? const Padding(
+                    padding: EdgeInsets.all(20.0),
+                    child: Text(
+                      "Belum ada permohonan magang baru yang berstatus pending.",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey, fontSize: 14),
+                    ),
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Terdapat $_pendingSubmissionsCount permohonan magang yang perlu direview.",
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600, color: Colors.black87),
+                      ),
+                      const SizedBox(height: 12),
+                      Flexible(
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          // Tampilkan maksimal 3 data terbaru saja di popup
+                          itemCount: _pendingSubmissionsList.length > 3
+                              ? 3
+                              : _pendingSubmissionsList.length,
+                          itemBuilder: (context, index) {
+                            var item = _pendingSubmissionsList[index];
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: CircleAvatar(
+                                backgroundColor:
+                                    const Color(0xFF0066B3).withOpacity(0.1),
+                                child: const Icon(Icons.person,
+                                    color: Color(0xFF0066B3), size: 20),
+                              ),
+                              title: Text(item['nama'] ?? 'Tanpa Nama',
+                                  style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold)),
+                              subtitle: Text(item['asalKampus'] ?? '-',
+                                  style: const TextStyle(fontSize: 12)),
+                            );
+                          },
+                        ),
+                      ),
+                      if (_pendingSubmissionsList.length > 3)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8.0),
+                          child: Text(
+                            "...dan ${_pendingSubmissionsList.length - 3} lainnya",
+                            style: const TextStyle(
+                                color: Colors.grey,
+                                fontSize: 12,
+                                fontStyle: FontStyle.italic),
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text("Tutup", style: TextStyle(color: Colors.grey)),
+            ),
+            if (_pendingSubmissionsCount > 0)
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0066B3),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                ),
+                onPressed: () {
+                  Navigator.pop(context); // Tutup dialog
+                  navigateTo(
+                      'Manajemen Permohonan'); // Pindah ke halaman permohonan
+                },
+                child: const Text("Lihat Permohonan",
+                    style: TextStyle(color: Colors.white)),
+              ),
+          ],
+        );
+      },
+    );
   }
 
   void navigateTo(String route, {String? id}) {
@@ -100,7 +245,11 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
-          adminData = snapshot.data!.docs.first.data() as Map<String, dynamic>;
+          final doc = snapshot.data!.docs.first;
+
+          adminData = doc.data() as Map<String, dynamic>;
+
+          adminDocId = doc.id;
         }
 
         return Scaffold(
@@ -194,6 +343,22 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
 
   // UPDATED: Sekarang mendukung Foto Base64
   Widget _buildProfileArea({required bool isMobile}) {
+    // Tambahkan logika aman dengan try-catch di sini
+    MemoryImage? profileImage;
+    bool hasValidImage = false;
+
+    if (adminData != null &&
+        adminData!['photoBase64'] != null &&
+        adminData!['photoBase64'].toString().length > 10) {
+      // Cek panjang string untuk menghindari "-"
+      try {
+        profileImage = MemoryImage(base64Decode(adminData!['photoBase64']));
+        hasValidImage = true;
+      } catch (e) {
+        hasValidImage = false;
+      }
+    }
+
     return InkWell(
       onTap: () => navigateTo('Profile'),
       borderRadius: BorderRadius.circular(10),
@@ -204,13 +369,10 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
             CircleAvatar(
               radius: 18,
               backgroundColor: const Color(0xFF0066B3),
-              // LOGIKA BASE64: Jika ada data foto, render menggunakan MemoryImage
-              backgroundImage: (adminData?['photoBase64'] != null &&
-                      adminData?['photoBase64'] != "")
-                  ? MemoryImage(base64Decode(adminData?['photoBase64']))
-                  : null,
-              child: (adminData?['photoBase64'] == null ||
-                      adminData?['photoBase64'] == "")
+              // Render foto jika valid
+              backgroundImage: profileImage,
+              // Render inisial teks jika foto tidak valid
+              child: !hasValidImage
                   ? Text(
                       adminData?['nama']?[0].toUpperCase() ?? "A",
                       style: const TextStyle(color: Colors.white, fontSize: 14),
@@ -253,7 +415,8 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
-                const Icon(Icons.admin_panel_settings, color: Colors.white, size: 28),
+                const Icon(Icons.admin_panel_settings,
+                    color: Colors.white, size: 28),
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text(
@@ -263,7 +426,7 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                         fontSize: 18,
-                      letterSpacing: 1.2),
+                        letterSpacing: 1.2),
                   ),
                 ),
               ],
@@ -296,7 +459,7 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
       case 'Dashboard':
         return const DashboardScreen();
       case 'Profile':
-        return ProfileAdminScreen(userData: adminData);
+        return ProfileAdminScreen(userData: adminData, userId: adminDocId);
       case 'Manajemen Divisi':
       case 'Divisi':
         return ManageDivisiScreen(onNavigate: navigateTo);
@@ -312,7 +475,11 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
         return const AgendaScreen();
       case 'User':
       case 'Manajemen User':
-        return ManageUserScreen(onNavigate: navigateTo);
+        return ManageUserScreen(
+          onNavigate: navigateTo,
+          // Kirim role akun yang sedang login ke halaman manajemen user
+          currentRole: adminData?['role'] ?? 'Admin',
+        );
       case 'Create User':
         return CreateUserScreen(onNavigate: navigateTo);
       case 'Detail User':
@@ -330,21 +497,35 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
 
   Widget _buildNotificationBadge() {
     return Stack(
+      clipBehavior: Clip.none,
       children: [
-        const Icon(Icons.notifications, color: Colors.blueAccent, size: 28),
-        Positioned(
-          right: 0,
-          top: 0,
-          child: Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-                color: Colors.red, borderRadius: BorderRadius.circular(10)),
-            constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-            child: const Text('6',
-                style: TextStyle(color: Colors.white, fontSize: 10),
-                textAlign: TextAlign.center),
+        IconButton(
+          icon: const Icon(Icons.notifications_none, color: Colors.grey),
+          onPressed: _showNotificationDialog, // Panggil pop up notifikasi
+        ),
+        if (_pendingSubmissionsCount >
+            0) // Jika ada data pending, munculkan dot merah
+          Positioned(
+            right: 8,
+            top: 8,
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                color: Colors.red,
+                shape: BoxShape.circle,
+              ),
+              constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+              child: Text(
+                '$_pendingSubmissionsCount',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
           ),
-        )
       ],
     );
   }

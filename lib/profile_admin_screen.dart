@@ -1,19 +1,98 @@
-import 'dart:convert'; // Tambahan untuk memproses Base64
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:image_picker/image_picker.dart'; // Import Image Picker
+import 'dart:convert';
 
-class ProfileAdminScreen extends StatelessWidget {
+class ProfileAdminScreen extends StatefulWidget {
   final Map<String, dynamic>? userData;
+  final String? userId; // Tambahkan userId untuk query ke Firestore
 
-  const ProfileAdminScreen({Key? key, this.userData}) : super(key: key);
+  const ProfileAdminScreen({Key? key, this.userData, this.userId}) : super(key: key);
+
+  @override
+  State<ProfileAdminScreen> createState() => _ProfileAdminScreenState();
+}
+
+class _ProfileAdminScreenState extends State<ProfileAdminScreen> {
+  final ImagePicker _picker = ImagePicker();
+  late Map<String, dynamic> _localUserData; // Gunakan state lokal agar UI ter-update
+
+  @override
+  void initState() {
+    super.initState();
+    // Copy data dari parent ke lokal variabel
+    _localUserData = Map<String, dynamic>.from(widget.userData ?? {});
+  }
+
+  Future<void> _pickAndUploadImage() async {
+    if (widget.userId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal: Document ID (userId) admin tidak ditemukan')),
+      );
+      return;
+    }
+
+    try {
+      final XFile? image = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 30,
+        maxWidth: 500,
+        maxHeight: 500,
+      );
+
+      if (image != null) {
+        final bytes = await image.readAsBytes();
+        final String base64Image = base64Encode(bytes);
+
+        // Update dokumen spesifik admin (admin_xxxx)
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(widget.userId)
+            .update({'photoBase64': base64Image});
+
+        // Trigger rebuild UI
+        setState(() {
+          _localUserData['photoBase64'] = base64Image;
+        });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Foto profil admin berhasil diperbarui')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal memperbarui foto profil admin')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (userData == null) {
+    if (widget.userData == null) {
       return const Center(child: CircularProgressIndicator());
     }
 
+    // --- TAMBAHKAN BLOK INI DI SINI ---
+    MemoryImage? profileImage;
+    bool hasValidImage = false;
+
+    if (_localUserData['photoBase64'] != null && 
+        _localUserData['photoBase64'].toString().length > 10) {
+      try {
+        profileImage = MemoryImage(base64Decode(_localUserData['photoBase64']));
+        hasValidImage = true;
+      } catch (_) {
+        hasValidImage = false;
+      }
+    }
+    // ----------------------------------
+
     return Scaffold(
-      backgroundColor: Colors.transparent, // Agar menyatu dengan layout utama
+      backgroundColor: Colors.transparent,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Center(
@@ -27,27 +106,39 @@ class ProfileAdminScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(32),
                 child: Column(
                   children: [
-                    // --- BAGIAN FOTO PROFIL (FIXED) ---
-                    CircleAvatar(
-                      radius: 50,
-                      backgroundColor: const Color(0xFF0066B3),
-                      backgroundImage: (userData!['photoBase64'] != null &&
-                              userData!['photoBase64'] != "")
-                          ? MemoryImage(base64Decode(userData!['photoBase64']))
-                          : null,
-                      child: (userData!['photoBase64'] == null ||
-                              userData!['photoBase64'] == "")
-                          ? Text(
-                              userData!['nama']?[0].toUpperCase() ?? "?",
-                              style: const TextStyle(
-                                  fontSize: 32, color: Colors.white),
-                            )
-                          : null,
+                    GestureDetector(
+                      onTap: _pickAndUploadImage,
+                      child: Stack(
+                        alignment: Alignment.bottomRight,
+                        children: [
+                          CircleAvatar(
+                            radius: 50,
+                            backgroundColor: const Color(0xFF0066B3),
+                            // UBAH BAGIAN INI
+                            backgroundImage: profileImage,
+                            child: !hasValidImage
+                                ? Text(
+                                    _localUserData['nama']?[0].toUpperCase() ?? "?",
+                                    style: const TextStyle(
+                                        fontSize: 32, color: Colors.white),
+                                  )
+                                : null,
+                          ),
+                          Container(
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF0066B3),
+                              shape: BoxShape.circle,
+                            ),
+                            padding: const EdgeInsets.all(6),
+                            child: const Icon(Icons.edit, color: Colors.white, size: 16),
+                          ),
+                        ],
+                      ),
                     ),
                     // ----------------------------------
                     const SizedBox(height: 16),
                     Text(
-                      userData!['nama'] ?? "Admin",
+                      _localUserData['nama'] ?? "Admin",
                       style: const TextStyle(
                           fontSize: 22, fontWeight: FontWeight.bold),
                     ),
@@ -55,11 +146,11 @@ class ProfileAdminScreen extends StatelessWidget {
                         style: TextStyle(color: Colors.grey)),
                     const Divider(height: 40),
                     _buildDetailRow(Icons.email_outlined, "Email Address",
-                        userData!['email'] ?? "-"),
+                        _localUserData['email'] ?? "-"),
                     _buildDetailRow(Icons.phone_android_outlined,
-                        "Nomor Telepon / WA", userData!['noTelpWA'] ?? "-"),
+                        "Nomor Telepon / WA", _localUserData['noTelpWA'] ?? "-"),
                     _buildDetailRow(Icons.verified_user_outlined, "Role Akun",
-                        userData!['role'] ?? "Admin"),
+                        _localUserData['role'] ?? "Admin"),
                     _buildDetailRow(Icons.lock_clock_outlined, "Keamanan",
                         "Password Terenkripsi"),
                     const SizedBox(height: 32),

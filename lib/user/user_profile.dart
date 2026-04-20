@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-
+import 'package:image_picker/image_picker.dart';
 // Import halaman LoginScreen milikmu agar bisa logout. Sesuaikan import ini.
 import '../login_screen.dart'; 
 
@@ -17,6 +17,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Map<String, dynamic>? _userData;
   String _divisiName = 'Memuat...';
   bool _isLoading = true;
+  
+  // Inisialisasi ImagePicker
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
@@ -54,6 +57,47 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       MaterialPageRoute(builder: (context) => const LoginScreen()), // Pastikan memanggil halaman aslimu
       (route) => false,
     );
+  }
+
+  Future<void> _pickAndUploadImage() async {
+    try {
+      // Buka galeri untuk memilih gambar, kompresi kualitas agar Base64 tidak terlalu besar
+      final XFile? image = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 30, // Kualitas 30% untuk menghemat ukuran Firestore
+        maxWidth: 500,
+        maxHeight: 500,
+      );
+
+      if (image != null) {
+        final bytes = await image.readAsBytes();
+        final String base64Image = base64Encode(bytes);
+
+        // Update dokumen spesifik user (user_xxxx) di Firestore
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(widget.userId)
+            .update({'photoBase64': base64Image});
+
+        // Update state lokal agar foto langsung berubah tanpa reload halaman
+        setState(() {
+          _userData!['photoBase64'] = base64Image;
+        });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Foto profil berhasil diperbarui')),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint("Error upload image: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal memperbarui foto profil')),
+        );
+      }
+    }
   }
 
   @override
@@ -105,15 +149,32 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
 
     return Center(
-      child: Container(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFF0066B3), width: 4),
-        ),
-        child: CircleAvatar(
-          radius: 60,
-          backgroundImage: profileImage,
-          backgroundColor: Colors.grey.shade300,
+      child: GestureDetector(
+        onTap: _pickAndUploadImage, // Panggil fungsi saat gambar ditekan
+        child: Stack(
+          alignment: Alignment.bottomRight, // Posisi icon kamera
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFF0066B3), width: 4),
+              ),
+              child: CircleAvatar(
+                radius: 60,
+                backgroundImage: profileImage,
+                backgroundColor: Colors.grey.shade300,
+              ),
+            ),
+            // Indikator visual bahwa foto bisa diubah
+            Container(
+              decoration: const BoxDecoration(
+                color: Color(0xFF0066B3),
+                shape: BoxShape.circle,
+              ),
+              padding: const EdgeInsets.all(8),
+              child: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
+            ),
+          ],
         ),
       ),
     );

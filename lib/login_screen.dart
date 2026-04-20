@@ -69,7 +69,7 @@ class _LoginScreenState extends State<LoginScreen>
           _showSnackBar("Login Berhasil! Selamat Datang.", Colors.green);
 
           // LOGIKA ROUTING BERDASARKAN ROLE
-          if (role == 'Admin') {
+          if (role == 'Admin' || role == 'SuperAdmin') {
             Navigator.pushReplacementNamed(
               context,
               '/admin_dashboard',

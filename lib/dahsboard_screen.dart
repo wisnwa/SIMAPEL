@@ -246,7 +246,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         d['id'] = doc.id;
         // Filter hanya peserta magang (role != admin)
         final role = (d['role'] ?? '').toString().toLowerCase();
-        if (role != 'admin') {
+        if (role != 'admin' && role != 'superadmin') {
           list.add(d);
         }
       }
