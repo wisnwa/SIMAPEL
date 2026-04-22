@@ -374,8 +374,7 @@ class _PermissionScreenState extends State<PermissionScreen> {
                                 final picked = await showDatePicker(
                                   context: context,
                                   initialDate: _selectedDate,
-                                  firstDate: DateTime.now().subtract(
-                                      const Duration(days: 7)),
+                                  firstDate: DateTime.now(),
                                   lastDate: DateTime.now().add(
                                       const Duration(days: 7)),
                                   builder: (ctx, child) => Theme(

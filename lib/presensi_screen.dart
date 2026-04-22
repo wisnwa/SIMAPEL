@@ -36,16 +36,15 @@ class _PresensiScreenState extends State<PresensiScreen> {
   @override
   void initState() {
     super.initState();
-    // === INISIALISASI FILTER TANGGAL = HARI INI ===
+    // === INISIALISASI FILTER TANGGAL = HARI INI (TANPA WAKTU) ===
     final DateTime now = DateTime.now();
     final DateTime todayStart = DateTime(now.year, now.month, now.day);
-    final DateTime todayEnd =
-        DateTime(now.year, now.month, now.day, 23, 59, 59);
     startDate = todayStart;
-    endDate = todayEnd;
+    // PERUBAHAN: endDate juga di-set ke todayStart (00:00) bukan todayEnd (23:59)
+    endDate = todayStart;
     // Format untuk ditampilkan di TextField
     _dateController.text = DateFormat('dd MMM yyyy').format(todayStart);
-    // =============================================
+    // ==========================================================
     _fetchMasterData();
   }
 
@@ -139,6 +138,8 @@ class _PresensiScreenState extends State<PresensiScreen> {
         if (tglStr.isEmpty) return false;
         try {
           DateTime docDate = DateFormat("yyyy_MM_dd").parse(tglStr);
+          // Filter inklusif: startDate <= docDate <= endDate
+          // Menggunakan pendekatan subtract/add untuk menghindari masalah waktu
           return docDate
                   .isAfter(startDate!.subtract(const Duration(days: 1))) &&
               docDate.isBefore(endDate!.add(const Duration(days: 1)));
