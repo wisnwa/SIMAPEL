@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:simapel/services/wa_service.dart';
 
 class DetailPermohonanScreen extends StatefulWidget {
   final Function(String) onNavigate;
@@ -19,6 +20,84 @@ class DetailPermohonanScreen extends StatefulWidget {
 
 class _DetailPermohonanScreenState extends State<DetailPermohonanScreen> {
   bool _isProcessing = false;
+
+  Future<String> _getNamaDivisi(String? idDivisi) async {
+    if (idDivisi == null || idDivisi.isEmpty) return '-';
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('divisi')
+          .where('idDivisi', isEqualTo: idDivisi)
+          .limit(1)
+          .get();
+      if (snap.docs.isEmpty) return idDivisi;
+      final data = snap.docs.first.data();
+      return (data['namaDivisi'] ?? idDivisi).toString();
+    } catch (_) {
+      return idDivisi;
+    }
+  }
+
+  List<String> _parsePeriodeMagang(String? periodeMagang) {
+    final raw = (periodeMagang ?? '').trim();
+    if (raw.isEmpty) return const ['-', '-'];
+    final parts = raw.split(' - ');
+    if (parts.length >= 2) {
+      return [parts[0].trim(), parts[1].trim()];
+    }
+    return [raw, '-'];
+  }
+
+  Future<void> _kirimNotifikasiStatus({
+    required Map<String, dynamic> data,
+    required bool isApproved,
+  }) async {
+    final nomor = (data['noTelpWA'] ?? '').toString().trim();
+    final nama = (data['nama'] ?? '').toString().trim();
+    final institusi = (data['asalKampus'] ?? '').toString().trim();
+    if (nomor.isEmpty || nama.isEmpty) return;
+
+    final idDivisi = (data['idDivisi'] ?? data['divisi'])?.toString();
+    final namaDivisi = await _getNamaDivisi(idDivisi);
+
+    late final String pesan;
+    late final String jenisPesan;
+    if (isApproved) {
+      final periode = _parsePeriodeMagang(data['periodeMagang']?.toString());
+      pesan = WaService.pesanDiterima(
+        nama: nama,
+        divisi: namaDivisi,
+        tanggalMulai: periode[0],
+        tanggalSelesai: periode[1],
+        noTelp: nomor,
+        institusi: institusi.isEmpty ? null : institusi,
+      );
+      jenisPesan = 'diterima';
+    } else {
+      pesan = WaService.pesanDitolak(
+        nama: nama,
+        divisi: namaDivisi,
+        noTelp: nomor,
+        institusi: institusi.isEmpty ? null : institusi,
+      );
+      jenisPesan = 'ditolak';
+    }
+
+    final hasil = await WaService.kirimPesan(
+      nomorTujuan: nomor,
+      pesan: pesan,
+      jenisPesan: jenisPesan,
+      penerimaNama: nama,
+    );
+
+    if (!mounted) return;
+    final success = hasil['success'] == true;
+    if (!success) {
+      _showSnackBar(
+        'Notifikasi WhatsApp gagal dikirim: ${hasil['message'] ?? '-'}',
+        Colors.orange,
+      );
+    }
+  }
 
   // --- FUNGSI BUKA LINK GOOGLE DRIVE ---
   Future<void> _openDriveLink(String? url) async {
@@ -94,10 +173,16 @@ class _DetailPermohonanScreenState extends State<DetailPermohonanScreen> {
 
         _showSnackBar(
             "Berhasil! Akun $customDocId telah dibuat.", Colors.green);
+
+        // 4. Notifikasi WA (DITERIMA)
+        await _kirimNotifikasiStatus(data: data, isApproved: true);
       } else {
         // Logika Tolak
         await submissionRef.update({'status': 'Ditolak'});
         _showSnackBar("Permohonan telah ditolak.", Colors.red);
+
+        // Notifikasi WA (DITOLAK)
+        await _kirimNotifikasiStatus(data: data, isApproved: false);
       }
 
       // Kembali ke daftar permohonan
