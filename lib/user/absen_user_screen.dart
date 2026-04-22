@@ -1504,29 +1504,26 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                       width: double.infinity,
                       height: 300,
                       decoration: BoxDecoration(
-                        color: Colors.black,
-                        borderRadius: BorderRadius.circular(12),
+                        // UBAH BARIS INI: Jangan gunakan warna hitam di web iOS
+                        color: Colors.transparent, 
+                        // borderRadius: BorderRadius.circular(12), // (Opsional) matikan border radius di web jika masih error
                       ),
                       child: _camReady && _camCtrl != null
-                          ? Center(
-                              child: AspectRatio(
-                                aspectRatio: _camCtrl!.value.aspectRatio,
-                                child: CameraPreview(_camCtrl!),
-                              ),
-                            )
+                          // UBAH BARIS INI: Jangan dibungkus Center & AspectRatio
+                          ? CameraPreview(_camCtrl!) 
                           : Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(Icons.camera_front,
                                     size: 52,
-                                    color: Colors.white.withOpacity(0.3)),
+                                    color: Colors.grey.withOpacity(0.3)),
                                 const SizedBox(height: 10),
                                 const CircularProgressIndicator(
-                                    color: Colors.white54, strokeWidth: 2),
+                                    color: Colors.grey, strokeWidth: 2),
                                 const SizedBox(height: 8),
                                 Text('Memuat kamera...',
                                     style: TextStyle(
-                                        color: Colors.white.withOpacity(0.4),
+                                        color: Colors.grey.withOpacity(0.4),
                                         fontSize: 12)),
                               ]),
                     )

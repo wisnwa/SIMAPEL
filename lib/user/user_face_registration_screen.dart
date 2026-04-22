@@ -231,20 +231,24 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
         alignment: Alignment.center,
         children: [
           Positioned.fill(
-            child: Center(
-              child: AspectRatio(
-                aspectRatio: _cameraController!.value.aspectRatio,
-                child: CameraPreview(_cameraController!),
-              ),
-            ),
+            child: kIsWeb 
+                ? CameraPreview(_cameraController!) // Di web iOS, render langsung tanpa AspectRatio & Center
+                : Center(
+                    child: AspectRatio(
+                      aspectRatio: _cameraController!.value.aspectRatio,
+                      child: CameraPreview(_cameraController!),
+                    ),
+                  ),
           ),
           // Bingkai Panduan Wajah
           Container(
-            width: 160,
-            height: 220,
+            width: 280,
+            height: 350,
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.white.withOpacity(0.5), width: 2),
-              borderRadius: BorderRadius.circular(100), // Bentuk Oval
+              color: kIsWeb ? Colors.transparent : Colors.black, 
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFF0066B3), width: 3),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, spreadRadius: 5)],
             ),
           ),
           Positioned(

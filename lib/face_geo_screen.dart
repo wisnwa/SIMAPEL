@@ -569,20 +569,20 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
                 children: [
                   Container(
                     width: double.infinity, height: 280,
-                    decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(8)),
+                    decoration: BoxDecoration(
+                      // UBAH BARIS INI: Warna diset transparan jika kIsWeb
+                      color: kIsWeb ? Colors.transparent : Colors.black, 
+                      borderRadius: BorderRadius.circular(8)
+                    ),
                     child: _isCameraInitialized && _isPreviewActive
                         ? (kIsWeb
-                            ? Center(
-                                child: AspectRatio(
-                                  aspectRatio: _cameraController!.value.aspectRatio,
-                                  child: CameraPreview(_cameraController!),
-                                ),
-                              )
+                            // UBAH BARIS INI: Langsung panggil CameraPreview, lepaskan Center & AspectRatio
+                            ? CameraPreview(_cameraController!) 
                             : ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
                                 child: CameraPreview(_cameraController!),
                               ))
-                        : Center(child: Icon(Icons.videocam_off, size: 60, color: Colors.white.withOpacity(0.2))),
+                        : Center(child: Icon(Icons.videocam_off, size: 60, color: Colors.grey.withOpacity(0.2))), // Pastikan icon grey agar terlihat jika transparan
                   ),
                    
                   if (_isCameraInitialized && _adminFaceEmbedding != null && _isPreviewActive)
