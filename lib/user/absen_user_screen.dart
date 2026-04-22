@@ -18,6 +18,9 @@ external JSPromise getFaceDescriptorJS(JSString base64Image);
 @JS('compareFaces')
 external JSNumber compareFacesJS(JSArray desc1, JSArray desc2);
 
+@JS('fixIOSCameraPreview')
+external void fixIOSCameraPreviewJS();
+
 // ============================================================
 // MODEL
 // ============================================================
@@ -484,6 +487,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           front, ResolutionPreset.low, enableAudio: false);
       await _camCtrl!.initialize();
       if (!mounted) return;
+      setState(() => _camReady = true);
+      if (kIsWeb) fixIOSCameraPreviewJS();
       setState(() => _camReady = true);
 
       _faceScanTimer = Timer.periodic(

@@ -9,6 +9,9 @@ import 'dart:js_interop_unsafe';
 // Jembatan Modern JS Interop untuk Face-API.js
 @JS('getFaceDescriptor')
 external JSPromise getFaceDescriptorJS(JSString base64Image);
+// TAMBAHKAN INI — setelah deklarasi getFaceDescriptorJS
+@JS('fixIOSCameraPreview')
+external void fixIOSCameraPreviewJS();
 
 class UserFaceRegistrationScreen extends StatefulWidget {
   final String userId;
@@ -54,6 +57,12 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
       await _cameraController!.initialize();
       
       if (!mounted) return;
+      setState(() {
+        _isCameraInitialized = true;
+        _isCameraDenied = false;
+      });
+
+      if (kIsWeb) fixIOSCameraPreviewJS();
       setState(() {
         _isCameraInitialized = true;
         _isCameraDenied = false;

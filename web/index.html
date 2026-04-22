@@ -64,6 +64,24 @@
       if(!desc1 || !desc2) return 1.0;
       return faceapi.euclideanDistance(new Float32Array(desc1), new Float32Array(desc2));
     };
+
+    window.fixIOSCameraPreview = function () {
+    setTimeout(function () {
+      document.querySelectorAll('video').forEach(function (v) {
+        v.setAttribute('playsinline', '');
+        v.setAttribute('webkit-playsinline', '');
+        v.playsInline = true;
+        v.style.cssText +=
+          ';transform:translateZ(0);-webkit-transform:translateZ(0);' +
+          'will-change:transform;display:block;object-fit:cover;' +
+          'position:relative;z-index:0;';
+        if (v.paused) {
+          v.muted = true;
+          v.play().catch(function () {});
+        }
+      });
+    }, 300);
+  };
   </script>
 </head>
 <body>

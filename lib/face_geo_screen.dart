@@ -21,6 +21,9 @@ external JSPromise getFaceDescriptorJS(JSString base64Image);
 @JS('compareFaces')
 external JSNumber compareFacesJS(JSArray desc1, JSArray desc2);
 
+@JS('fixIOSCameraPreview')
+external void fixIOSCameraPreviewJS();
+
 class FaceGeoScreen extends StatefulWidget {
   const FaceGeoScreen({Key? key}) : super(key: key);
 
@@ -242,6 +245,8 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
       _cameraController = CameraController(frontCamera, ResolutionPreset.low, enableAudio: false);
       await _cameraController!.initialize();
       if (!mounted) return;
+      setState(() => _isCameraInitialized = true);
+      if (kIsWeb) fixIOSCameraPreviewJS();
       setState(() => _isCameraInitialized = true);
 
       _faceScanTimer = Timer.periodic(const Duration(milliseconds: 1500), (timer) {
