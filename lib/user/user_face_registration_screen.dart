@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
@@ -173,7 +174,8 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
                   border: Border.all(color: const Color(0xFF0066B3), width: 3),
                   boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, spreadRadius: 5)],
                 ),
-                clipBehavior: Clip.hardEdge,
+                // Di Flutter Web (terutama iOS Safari), CameraPreview bisa menjadi hitam jika berada di dalam Clip.
+                clipBehavior: kIsWeb ? Clip.none : Clip.hardEdge,
                 child: _buildCameraOrPreview(),
               ),
 
@@ -228,10 +230,13 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
       return Stack(
         alignment: Alignment.center,
         children: [
-          SizedBox(
-            width: double.infinity,
-            height: double.infinity,
-            child: CameraPreview(_cameraController!),
+          Positioned.fill(
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: _cameraController!.value.aspectRatio,
+                child: CameraPreview(_cameraController!),
+              ),
+            ),
           ),
           // Bingkai Panduan Wajah
           Container(

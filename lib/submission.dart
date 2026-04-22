@@ -128,11 +128,15 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
         nama: nama,
         divisi: namaDivisi,
         tanggal: tanggal,
+        noTelp: noTelp,
+        institusi: _kampusController.text.trim(),
       );
 
       final hasilWa = await WaService.kirimPesan(
         nomorTujuan: noTelp,
         pesan: pesan,
+        jenisPesan: 'pendaftaran',
+        penerimaNama: nama,
       );
 
       if (!mounted) return;

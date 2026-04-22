@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,9 +11,101 @@ class WaService {
   static String numberKey = '9xrrMY7QHl8gSB5I';
   static String endpointUrl = _watzapBase;
 
+  static bool isActive = true;
+  static DateTime? _lastConfigFetch;
+
   static String templatePendaftaran = '';
   static String templateDiterima = '';
   static String templateDitolak = '';
+
+  static Future<void> refreshConfigFromFirestore({bool force = false}) async {
+    try {
+      final now = DateTime.now();
+      if (!force &&
+          _lastConfigFetch != null &&
+          now.difference(_lastConfigFetch!) < const Duration(minutes: 3)) {
+        return;
+      }
+
+      final doc = await FirebaseFirestore.instance
+          .collection('pengaturan')
+          .doc('wa_gateway')
+          .get();
+
+      final raw = doc.data();
+      if (raw == null) {
+        _lastConfigFetch = now;
+        return;
+      }
+
+      apiKey = (raw['apiKey'] ?? apiKey).toString().trim();
+      endpointUrl = (raw['endpointUrl'] ?? endpointUrl).toString().trim();
+      numberKey = (raw['nomorPengirim'] ?? numberKey).toString().trim();
+      isActive = (raw['isActive'] ?? isActive) == true;
+
+      final templates = raw['templates'];
+      if (templates is Map) {
+        templatePendaftaran = (templates['pendaftaran'] ?? templatePendaftaran)
+            .toString();
+        templateDiterima = (templates['diterima'] ?? templateDiterima).toString();
+        templateDitolak = (templates['ditolak'] ?? templateDitolak).toString();
+      }
+
+      _lastConfigFetch = now;
+    } catch (e) {
+      debugPrint('WaService.refreshConfigFromFirestore error: $e');
+    }
+  }
+
+  static String _resolveSendMessageEndpoint() {
+    final configured = endpointUrl.trim();
+    if (configured.isEmpty) return '$_watzapBase/send_message';
+    if (configured.contains('send_message')) return configured;
+    if (configured.endsWith('/')) return '${configured}send_message';
+    return '$configured/send_message';
+  }
+
+  static Future<void> _logToFirestore({
+    required String nomor,
+    required bool success,
+    required int responseTimeMs,
+    required String errorMessage,
+    required String jenisPesan,
+    String? penerimaNama,
+  }) async {
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+
+      final logRef = FirebaseFirestore.instance.collection('wa_log').doc();
+      batch.set(logRef, {
+        'dikirimPada': FieldValue.serverTimestamp(),
+        'errorMessage': errorMessage,
+        'jenisPesan': jenisPesan,
+        'penerimaNama': penerimaNama ?? '-',
+        'penerimaNomor': nomor,
+        'responseTime': responseTimeMs,
+        'status': success ? 'berhasil' : 'gagal',
+      });
+
+      final gatewayRef = FirebaseFirestore.instance
+          .collection('pengaturan')
+          .doc('wa_gateway');
+      batch.set(
+        gatewayRef,
+        {
+          'statistik.totalTerkirim': FieldValue.increment(1),
+          'statistik.pesanBerhasil': FieldValue.increment(success ? 1 : 0),
+          'statistik.pesanGagal': FieldValue.increment(success ? 0 : 1),
+          'statistik.avgResponseTime': responseTimeMs,
+        },
+        SetOptions(merge: true),
+      );
+
+      await batch.commit();
+    } catch (e) {
+      debugPrint('WaService._logToFirestore error: $e');
+    }
+  }
 
   // ── Simpan history ke SharedPreferences ─────────────────────────────────
   static Future<void> _simpanHistory({
@@ -73,17 +166,36 @@ class WaService {
   static Future<Map<String, dynamic>> kirimPesan({
     required String nomorTujuan,
     required String pesan,
+    String jenisPesan = 'lainnya',
+    String? penerimaNama,
   }) async {
+    await refreshConfigFromFirestore();
+
     try {
       String nomor = nomorTujuan.replaceAll(RegExp(r'\D'), '');
       if (nomor.startsWith('0')) nomor = '62${nomor.substring(1)}';
       if (!nomor.startsWith('62')) nomor = '62$nomor';
 
-      const url = '$_watzapBase/send_message';
+      if (!isActive) {
+        await _simpanHistory(
+          nomor: nomor,
+          pesan: pesan,
+          berhasil: false,
+          keterangan: 'WA Gateway nonaktif',
+        );
+        return {
+          'success': false,
+          'message': 'WA Gateway nonaktif',
+        };
+      }
+
+      final url = _resolveSendMessageEndpoint();
 
       print('=== KIRIM PESAN ===');
       print('URL: $url');
       print('Nomor: $nomor');
+
+      final startTime = DateTime.now().millisecondsSinceEpoch;
 
       final response = await http.post(
         Uri.parse(url),
@@ -95,6 +207,9 @@ class WaService {
           'message': pesan,
         }),
       ).timeout(const Duration(seconds: 20));
+
+      final responseTimeMs =
+          DateTime.now().millisecondsSinceEpoch - startTime;
 
       print('Status Code: ${response.statusCode}');
       print('Response: ${response.body}');
@@ -124,6 +239,15 @@ class WaService {
       await prefs.setInt('wa_stat_berhasil', sukses);
       await prefs.setInt('wa_stat_gagal', gagal);
 
+      await _logToFirestore(
+        nomor: nomor,
+        success: berhasil,
+        responseTimeMs: responseTimeMs,
+        errorMessage: berhasil ? '-' : keterangan,
+        jenisPesan: jenisPesan,
+        penerimaNama: penerimaNama,
+      );
+
       if (berhasil) {
         return {'success': true, 'message': 'Pesan berhasil dikirim'};
       } else {
@@ -140,6 +264,19 @@ class WaService {
         berhasil: false,
         keterangan: 'Error: $e',
       );
+
+      // Tetap coba log ke Firestore (best effort)
+      try {
+        await _logToFirestore(
+          nomor: nomorTujuan,
+          success: false,
+          responseTimeMs: 0,
+          errorMessage: e.toString(),
+          jenisPesan: jenisPesan,
+          penerimaNama: penerimaNama,
+        );
+      } catch (_) {}
+
       return {'success': false, 'message': 'Error: $e'};
     }
   }
@@ -187,12 +324,16 @@ class WaService {
     required String nama,
     required String divisi,
     required String tanggal,
+    String? noTelp,
+    String? institusi,
   }) {
     if (templatePendaftaran.isNotEmpty) {
       return templatePendaftaran
           .replaceAll('{{nama}}', nama)
           .replaceAll('{{divisi}}', divisi)
-          .replaceAll('{{tanggal}}', tanggal);
+          .replaceAll('{{tanggal}}', tanggal)
+          .replaceAll('{{no_telp}}', (noTelp ?? '-'))
+          .replaceAll('{{institusi}}', (institusi ?? '-'));
     }
     return 'Halo $nama,\n\n'
         'Pendaftaran magang Anda di PELINDO telah kami terima.\n\n'
@@ -209,13 +350,17 @@ class WaService {
     required String divisi,
     required String tanggalMulai,
     required String tanggalSelesai,
+    String? noTelp,
+    String? institusi,
   }) {
     if (templateDiterima.isNotEmpty) {
       return templateDiterima
           .replaceAll('{{nama}}', nama)
           .replaceAll('{{divisi}}', divisi)
           .replaceAll('{{tanggal_mulai}}', tanggalMulai)
-          .replaceAll('{{tanggal_selesai}}', tanggalSelesai);
+          .replaceAll('{{tanggal_selesai}}', tanggalSelesai)
+          .replaceAll('{{no_telp}}', (noTelp ?? '-'))
+          .replaceAll('{{institusi}}', (institusi ?? '-'));
     }
     return 'Selamat $nama!\n\n'
         'Pengajuan magang Anda di PELINDO telah DITERIMA.\n\n'
@@ -230,11 +375,15 @@ class WaService {
   static String pesanDitolak({
     required String nama,
     required String divisi,
+    String? noTelp,
+    String? institusi,
   }) {
     if (templateDitolak.isNotEmpty) {
       return templateDitolak
           .replaceAll('{{nama}}', nama)
-          .replaceAll('{{divisi}}', divisi);
+          .replaceAll('{{divisi}}', divisi)
+          .replaceAll('{{no_telp}}', (noTelp ?? '-'))
+          .replaceAll('{{institusi}}', (institusi ?? '-'));
     }
     return 'Halo $nama,\n\n'
         'Mohon maaf, pengajuan magang Anda untuk divisi $divisi '

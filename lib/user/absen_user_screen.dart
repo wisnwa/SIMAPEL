@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -1498,31 +1499,63 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               borderRadius: BorderRadius.circular(16)),
           child: Column(children: [
             Stack(alignment: Alignment.center, children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  width: double.infinity, height: 300,
-                  color: Colors.black,
-                  child: _camReady && _camCtrl != null
-                      ? CameraPreview(_camCtrl!)
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.camera_front,
-                                size: 52,
-                                color: Colors.white.withOpacity(0.3)),
-                            const SizedBox(height: 10),
-                            const CircularProgressIndicator(
-                                color: Colors.white54, strokeWidth: 2),
-                            const SizedBox(height: 8),
-                            Text('Memuat kamera...',
-                                style: TextStyle(
-                                    color:
-                                        Colors.white.withOpacity(0.4),
-                                    fontSize: 12)),
-                          ]),
-                ),
-              ),
+              (kIsWeb
+                  ? Container(
+                      width: double.infinity,
+                      height: 300,
+                      decoration: BoxDecoration(
+                        color: Colors.black,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: _camReady && _camCtrl != null
+                          ? Center(
+                              child: AspectRatio(
+                                aspectRatio: _camCtrl!.value.aspectRatio,
+                                child: CameraPreview(_camCtrl!),
+                              ),
+                            )
+                          : Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.camera_front,
+                                    size: 52,
+                                    color: Colors.white.withOpacity(0.3)),
+                                const SizedBox(height: 10),
+                                const CircularProgressIndicator(
+                                    color: Colors.white54, strokeWidth: 2),
+                                const SizedBox(height: 8),
+                                Text('Memuat kamera...',
+                                    style: TextStyle(
+                                        color: Colors.white.withOpacity(0.4),
+                                        fontSize: 12)),
+                              ]),
+                    )
+                  : ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: double.infinity,
+                        height: 300,
+                        color: Colors.black,
+                        child: _camReady && _camCtrl != null
+                            ? CameraPreview(_camCtrl!)
+                            : Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.camera_front,
+                                      size: 52,
+                                      color: Colors.white.withOpacity(0.3)),
+                                  const SizedBox(height: 10),
+                                  const CircularProgressIndicator(
+                                      color: Colors.white54, strokeWidth: 2),
+                                  const SizedBox(height: 8),
+                                  Text('Memuat kamera...',
+                                      style: TextStyle(
+                                          color:
+                                              Colors.white.withOpacity(0.4),
+                                          fontSize: 12)),
+                                ]),
+                      ),
+                    )),
               if (_camReady)
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
