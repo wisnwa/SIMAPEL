@@ -20,7 +20,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
   
   <script>
-    let isFaceApiLoaded = false; // Penanda apakah otak AI sudah siap
+    let isFaceApiLoaded = false;
 
     window.onload = async function() {
       try {
@@ -36,9 +36,7 @@
     };
 
     window.getFaceDescriptor = function(base64Image) {
-      // Jika AI belum siap, kembalikan null secara aman via Promise
       if (!isFaceApiLoaded) return Promise.resolve(null);
-      
       return new Promise((resolve) => {
         const img = new Image();
         img.src = 'data:image/jpeg;base64,' + base64Image;
@@ -47,11 +45,8 @@
             const detection = await faceapi.detectSingleFace(img, new faceapi.TinyFaceDetectorOptions())
                                            .withFaceLandmarks()
                                            .withFaceDescriptor();
-            if (detection) {
-              resolve(Array.from(detection.descriptor));
-            } else {
-              resolve(null);
-            }
+            if (detection) resolve(Array.from(detection.descriptor));
+            else resolve(null);
           } catch (err) {
             resolve(null);
           }
@@ -65,55 +60,65 @@
       return faceapi.euclideanDistance(new Float32Array(desc1), new Float32Array(desc2));
     };
 
-    window.fixIOSCameraPreview = function () {
-      let attempts = 0;
-      let checkVideo = setInterval(function () {
-        let videos = document.querySelectorAll('video');
-        if (videos.length > 0) {
-          videos.forEach(function (v) {
-            // Wajib untuk bypass blokir kamera iOS
-            v.setAttribute('playsinline', 'true');
-            v.setAttribute('webkit-playsinline', 'true');
-            v.playsInline = true;
-            v.muted = true; // SANGAT KRUSIAL! iOS akan blokir video jika tidak di-mute
-            v.defaultMuted = true;
-            v.autoplay = true;
+    // --- SCRIPT PERBAIKAN KAMERA IOS (AUTO-RUN & SHADOW DOM PIERCING) ---
+    setInterval(function () {
+      let videos = [];
+      
+      // 1. Tembus Shadow DOM milik Flutter CanvasKit
+      let platformViews = document.querySelectorAll('flt-platform-view');
+      platformViews.forEach(function(pv) {
+         if (pv.shadowRoot) {
+             let shadowVids = pv.shadowRoot.querySelectorAll('video');
+             shadowVids.forEach(v => videos.push(v));
+         }
+      });
+      
+      // 2. Cari di Light DOM (untuk berjaga-jaga)
+      document.querySelectorAll('video').forEach(v => videos.push(v));
 
-            // Paksa CSS agar Safari tidak mengecilkan/menyembunyikan video
-            v.style.cssText += 
-              'display: block !important; ' +
-              'opacity: 1 !important; ' +
-              'visibility: visible !important; ' +
-              'object-fit: cover !important; ' +
-              'width: 100% !important; ' +
-              'height: 100% !important; ' +
-              'transform: translateZ(0) !important;'; 
-            
-            // Paksa parent wrapper dari Flutter agar ukurannya tidak 0x0
-            let parent = v.closest('flt-platform-view');
-            if (parent) {
-               parent.style.cssText += 
-                 'display: block !important; ' +
-                 'width: 100% !important; ' +
-                 'height: 100% !important; ' +
-                 'opacity: 1 !important; ' +
-                 'visibility: visible !important;';
-            }
+      // 3. Terapkan paksaan CSS & Atribut ke semua video yang ditemukan
+      videos.forEach(function (v) {
+        // Jika sudah diperbaiki, lewati agar video tidak patah-patah
+        if (v.getAttribute('data-ios-fixed') === 'true') return;
 
-            // Paksa stream berjalan
-            if (v.paused) {
-              let playPromise = v.play();
-              if (playPromise !== undefined) {
-                playPromise.catch(e => console.log("Video Play Error:", e));
-              }
-            }
-          });
+        v.setAttribute('playsinline', 'true');
+        v.setAttribute('webkit-playsinline', 'true');
+        v.playsInline = true;
+        v.muted = true;
+        v.defaultMuted = true;
+        v.autoplay = true;
+
+        v.style.cssText += 
+          'display: block !important; ' +
+          'opacity: 1 !important; ' +
+          'visibility: visible !important; ' +
+          'object-fit: cover !important; ' +
+          'width: 100% !important; ' +
+          'height: 100% !important; ' +
+          'transform: translateZ(0) !important; ' +
+          'pointer-events: none !important;'; 
+        
+        let parent = v.closest('flt-platform-view');
+        if (parent) {
+           parent.style.cssText += 
+             'display: block !important; ' +
+             'width: 100% !important; ' +
+             'height: 100% !important; ' +
+             'opacity: 1 !important; ' +
+             'visibility: visible !important;';
         }
-        attempts++;
-        // Jangan langsung berhenti, biarkan mengecek selama 15 detik
-        if (attempts > 30) clearInterval(checkVideo); 
-      }, 500);
-    };
+
+        if (v.paused) {
+          let playPromise = v.play();
+          if (playPromise !== undefined) {
+            playPromise.catch(e => console.log("Bypass play:", e));
+          }
+        }
+        
+        // Tandai video agar tidak diproses berulang kali
+        v.setAttribute('data-ios-fixed', 'true');
+      });
+    }, 1000); // Berjalan otomatis di latar belakang setiap 1 detik
   </script>
 </head>
 <body>
