@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
-import 'package:excel/excel.dart' hide Border;
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
+import 'package:csv/csv.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:convert';
 import 'dart:io';
+
+// Import universal_html hanya untuk web
+// Pastikan sudah ada di pubspec.yaml: universal_html: ^2.2.4
+import 'package:universal_html/html.dart' as html;
 
 class AttendanceHistoryScreen extends StatefulWidget {
   final String userId;
@@ -151,99 +154,60 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     }
   }
 
-  // Ekspor ke Excel
-  Future<void> _exportToExcel() async {
+  // =====================================================================
+  // EXPORT KE CSV — support Web (universal_html) & Mobile (share_plus)
+  // Mengikuti logika PresensiScreen
+  // =====================================================================
+  Future<void> _exportToXls() async {
     try {
-      var excel = Excel.createExcel();
-      Sheet sheetObject = excel['Riwayat Absensi'];
-
-      sheetObject.appendRow([
-        TextCellValue('Tanggal'),
-        TextCellValue('Status'),
-        TextCellValue('Check-In'),
-        TextCellValue('Check-Out'),
-        TextCellValue('Lampiran'),
-      ]);
+      List<List<dynamic>> rows = [];
+      rows.add(['Tanggal', 'Status', 'Check-In', 'Check-Out', 'Lampiran']);
 
       for (var record in _filteredRecords) {
-        sheetObject.appendRow([
-          TextCellValue(_formatTanggalDisplay(record['tanggal'])),
-          TextCellValue(record['status'] ?? '-'),
-          TextCellValue(_getWaktuCheckIn(record)),
-          TextCellValue(_getWaktuCheckOut(record)),
-          TextCellValue(record['lampiran'] ?? '-'),
+        rows.add([
+          _formatTanggalDisplay(record['tanggal']),
+          record['status'] ?? '-',
+          _getWaktuCheckIn(record),
+          _getWaktuCheckOut(record),
+          record['lampiran'] ?? '-',
         ]);
       }
 
-      final dir = await getTemporaryDirectory();
-      final path =
-          '${dir.path}/Riwayat_Absensi_${DateTime.now().millisecondsSinceEpoch}.xlsx';
-      File file = File(path);
-      await file.writeAsBytes(excel.encode()!);
+      String csv = const ListToCsvConverter().convert(rows);
 
-      if (!mounted) return;
-      await Share.shareXFiles([XFile(path)], text: 'Riwayat Absensi');
+      if (kIsWeb) {
+        // Web (laptop/PC): trigger download via browser
+        final bytes = utf8.encode(csv);
+        final blob = html.Blob([bytes]);
+        final url = html.Url.createObjectUrlFromBlob(blob);
+        final anchor = html.document.createElement('a') as html.AnchorElement
+          ..href = url
+          ..style.display = 'none'
+          ..download =
+              'Riwayat_Absensi_${DateTime.now().millisecondsSinceEpoch}.csv';
+        html.document.body!.children.add(anchor);
+        anchor.click();
+        html.document.body!.children.remove(anchor);
+        html.Url.revokeObjectUrl(url);
+      } else {
+        // Mobile (Android / iOS): simpan ke temp dir lalu buka share sheet
+        final dir = await getTemporaryDirectory();
+        final path =
+            '${dir.path}/Riwayat_Absensi_${DateTime.now().millisecondsSinceEpoch}.csv';
+        final file = File(path);
+        await file.writeAsString(csv, encoding: utf8);
+
+        if (!mounted) return;
+        await Share.shareXFiles([XFile(path)], text: 'Riwayat Absensi');
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal export Excel: $e')),
+        SnackBar(content: Text('Gagal export: $e')),
       );
     }
   }
-
-  // Ekspor ke PDF
-  Future<void> _exportToPDF() async {
-    try {
-      final pdf = pw.Document();
-      pdf.addPage(
-        pw.MultiPage(
-          build: (context) => [
-            pw.Header(
-              level: 0,
-              child: pw.Text('Riwayat Absensi',
-                  style: pw.TextStyle(
-                      fontSize: 24, fontWeight: pw.FontWeight.bold)),
-            ),
-            pw.SizedBox(height: 20),
-            pw.TableHelper.fromTextArray(
-              headers: [
-                'Tanggal',
-                'Status',
-                'Check-In',
-                'Check-Out',
-                'Lampiran'
-              ],
-              data: _filteredRecords.map((record) {
-                return [
-                  _formatTanggalDisplay(record['tanggal']),
-                  record['status'] ?? '-',
-                  _getWaktuCheckIn(record),
-                  _getWaktuCheckOut(record),
-                  record['lampiran'] ?? '-',
-                ];
-              }).toList(),
-              border: pw.TableBorder.all(),
-              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-            ),
-          ],
-        ),
-      );
-
-      final dir = await getTemporaryDirectory();
-      final path =
-          '${dir.path}/Riwayat_Absensi_${DateTime.now().millisecondsSinceEpoch}.pdf';
-      final file = File(path);
-      await file.writeAsBytes(await pdf.save());
-
-      if (!mounted) return;
-      await Share.shareXFiles([XFile(path)], text: 'Riwayat Absensi');
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal export PDF: $e')),
-      );
-    }
-  }
+  // =====================================================================
 
   @override
   Widget build(BuildContext context) {
@@ -255,8 +219,8 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.download),
-            onPressed:
-                _filteredRecords.isEmpty ? null : () => _showExportDialog(),
+            // Langsung panggil _exportToXls, tidak perlu dialog pilihan format
+            onPressed: _filteredRecords.isEmpty ? null : _exportToXls,
           ),
         ],
       ),
@@ -442,36 +406,6 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                           );
                         },
                       ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showExportDialog() {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Ekspor Data'),
-        content: const Text('Pilih format ekspor:'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _exportToExcel();
-            },
-            child: const Text('Excel'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _exportToPDF();
-            },
-            child: const Text('PDF'),
           ),
         ],
       ),

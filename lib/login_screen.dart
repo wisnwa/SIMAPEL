@@ -79,13 +79,18 @@ class _LoginScreenState extends State<LoginScreen>
             // LOGIKA PENGECEKAN DATA WAJAH (ENROLLMENT)
             bool needsRegistration = true; // Anggap butuh daftar wajah dulu
 
-            if (userData.containsKey('fotovalidation64') && userData.containsKey('face_embedding')) {
+            if (userData.containsKey('fotovalidation64') &&
+                userData.containsKey('face_embedding')) {
               String foto = (userData['fotovalidation64'] ?? '').toString();
               var embedding = userData['face_embedding'];
 
               // Jika foto tidak kosong DAN embedding berupa list yang ada isinya
-              if (foto.isNotEmpty && embedding != null && embedding is List && embedding.isNotEmpty) {
-                needsRegistration = false; // Berarti wajah sudah pernah didaftarkan
+              if (foto.isNotEmpty &&
+                  embedding != null &&
+                  embedding is List &&
+                  embedding.isNotEmpty) {
+                needsRegistration =
+                    false; // Berarti wajah sudah pernah didaftarkan
               }
             }
 
@@ -105,7 +110,8 @@ class _LoginScreenState extends State<LoginScreen>
               );
             }
           } else {
-            _showSnackBar("Role tidak dikenali. Hubungi sistem admin.", Colors.red);
+            _showSnackBar(
+                "Role tidak dikenali. Hubungi sistem admin.", Colors.red);
           }
         }
       } else {
@@ -127,6 +133,14 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF003F88)),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
       backgroundColor: const Color(0xFFF5F7FA),
       body: FadeTransition(
         opacity: _fadeAnim,
