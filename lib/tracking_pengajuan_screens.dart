@@ -79,25 +79,27 @@ class _TrackingPengajuanScreenState extends State<TrackingPengajuanScreen> {
       }
 
       // 4. Map ke Model HasilTracking
-      // SINKRONISASI: Kita mengambil 'periodeMagang' yang baru saja kita simpan sebagai 1 field
       final hasil = HasilTracking(
         nama: subData['nama'] ?? '',
         noTelp: subData['noTelpWA'] ?? '',
-        tanggalPengajuan: tanggalFormatted, // Ini tanggal saat dia klik submit
+        tanggalPengajuan: tanggalFormatted,
         divisi: namaDivisiTampil,
         status: _mapStatus(subData['status'] ?? 'pending'),
-        // Jika model HasilTracking Anda memiliki field periode, Anda bisa menambahkannya di sini:
-        // periode: subData['periodeMagang'] ?? '-',
       );
 
       setState(() => _isLoading = false);
 
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => HasilTrackingScreen(data: hasil)),
-      );
+      // 🔧 PERBAIKAN: delay navigasi sampai setelah frame selesai, mencegah freeze
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => HasilTrackingScreen(data: hasil)),
+          );
+        }
+      });
     } catch (e) {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
       _showErrorSnackBar('Terjadi kesalahan database: $e');
     }
   }

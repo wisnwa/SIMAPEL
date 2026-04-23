@@ -33,7 +33,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
   final int _itemsPerPage = 10;
 
   List<Map<String, dynamic>> _agendas = [];
-  
+
   // ── TAMBAHAN FITUR NOTIFIKASI ────────────────────────────
   int _unreadNotifications = 0;
 
@@ -134,10 +134,8 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
         if (doc.data()['tanggal'] == todayFbFormat) absenHariIni = true;
       }
 
-      final allUsersSnap = await db
-          .collection('users')
-          .where('role', isEqualTo: 'User')
-          .get();
+      final allUsersSnap =
+          await db.collection('users').where('role', isEqualTo: 'User').get();
       List<Map<String, dynamic>> interns = [];
       for (var doc in allUsersSnap.docs) {
         if (doc.id != widget.userId) {
@@ -153,7 +151,8 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
 
       final agendaSnap = await db
           .collection('agendas')
-          .where('tanggal', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
+          .where('tanggal',
+              isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
           .where('tanggal', isLessThanOrEqualTo: Timestamp.fromDate(nextMonth))
           .orderBy('tanggal')
           .get();
@@ -177,7 +176,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
           _filteredInterns = interns;
           _agendas = tempAgendas;
           // Set notifikasi sesuai jumlah agenda aktif mendatang
-          _unreadNotifications = tempAgendas.length; 
+          _unreadNotifications = tempAgendas.length;
           _isLoading = false;
         });
       }
@@ -211,7 +210,10 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
               const SizedBox(height: 20),
               const Text(
                 "Pemberitahuan Agenda",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryBlue),
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: primaryBlue),
               ),
               const SizedBox(height: 10),
               if (_agendas.isEmpty)
@@ -231,9 +233,11 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                           backgroundColor: Color(0xFFE8F4FD),
                           child: Icon(Icons.campaign, color: primaryBlue),
                         ),
-                        title: Text(item['judul'] ?? 'Agenda', 
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: const Text("Terdapat agenda baru ditambahkan oleh admin"),
+                        title: Text(item['judul'] ?? 'Agenda',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 14)),
+                        subtitle: const Text(
+                            "Terdapat agenda baru ditambahkan oleh admin"),
                         trailing: const Icon(Icons.chevron_right, size: 18),
                       );
                     },
@@ -251,9 +255,12 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryBlue,
                       padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: const Text("Tandai Sudah Dibaca", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    child: const Text("Tandai Sudah Dibaca",
+                        style: TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.bold)),
                   ),
                 ),
               )
@@ -318,7 +325,8 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
         context: context,
         barrierDismissible: false,
         builder: (_) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: Padding(
             padding: const EdgeInsets.all(28),
             child: Column(
@@ -326,14 +334,20 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
               children: [
                 Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: const BoxDecoration(color: Color(0xFFDCFCE7), shape: BoxShape.circle),
-                  child: const Icon(Icons.check_circle, color: Color(0xFF16A34A), size: 48),
+                  decoration: const BoxDecoration(
+                      color: Color(0xFFDCFCE7), shape: BoxShape.circle),
+                  child: const Icon(Icons.check_circle,
+                      color: Color(0xFF16A34A), size: 48),
                 ),
                 const SizedBox(height: 16),
                 Text('$tipe Berhasil!',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1E2B3C))),
+                    style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1E2B3C))),
                 const SizedBox(height: 8),
-                Text('Tercatat pukul $jam WIB', style: const TextStyle(fontSize: 14, color: Colors.grey)),
+                Text('Tercatat pukul $jam WIB',
+                    style: const TextStyle(fontSize: 14, color: Colors.grey)),
                 const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
@@ -341,10 +355,13 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                     onPressed: () => Navigator.pop(context),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryBlue,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    child: const Text('Oke', style: TextStyle(fontWeight: FontWeight.w700, color: Colors.white)),
+                    child: const Text('Oke',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, color: Colors.white)),
                   ),
                 ),
               ],
@@ -363,7 +380,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
 
     return Scaffold(
       // Ubah background Scaffold jadi putih agar area status bar senada dengan top bar
-      backgroundColor: Colors.white, 
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Container(
           color: const Color(0xFFF5F6FA),
@@ -374,13 +391,13 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
             },
             child: ListView(
               // Hapus padding ListView agar warna Container bisa full selebar layar
-              padding: EdgeInsets.zero, 
+              padding: EdgeInsets.zero,
               children: [
-                
                 // --- AREA 1: TOP BAR (Background Putih) ---
                 Container(
                   color: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   child: _buildTopBar(),
                 ),
 
@@ -401,7 +418,8 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
 
                 // --- AREA 3: KONTEN UTAMA LAINNYA (Background abu-abu default) ---
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -438,22 +456,28 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               IconButton(
-                icon: const Icon(Icons.event_repeat, color: Colors.grey, size: 28),
+                icon: const Icon(Icons.event_repeat,
+                    color: Colors.grey, size: 28),
                 onPressed: () async {
                   await Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => AttendanceHistoryScreen(userId: widget.userId)),
+                    MaterialPageRoute(
+                        builder: (_) =>
+                            AttendanceHistoryScreen(userId: widget.userId)),
                   );
                   if (mounted) await _fetchAbsensiSaja();
                 },
               ),
               const SizedBox(width: 48),
               IconButton(
-                icon: const Icon(Icons.mail_outline, color: Colors.grey, size: 28),
+                icon: const Icon(Icons.mail_outline,
+                    color: Colors.grey, size: 28),
                 onPressed: () async {
                   await Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => PermissionScreen(userId: widget.userId)),
+                    MaterialPageRoute(
+                        builder: (_) =>
+                            PermissionScreen(userId: widget.userId)),
                   );
                   if (mounted) await _fetchAbsensiSaja();
                 },
@@ -467,7 +491,9 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
 
   Widget _buildTopBar() {
     ImageProvider profileImage = const AssetImage('assets/gambar/gambar_1.png');
-    if (_userData != null && _userData!['photoBase64'] != null && _userData!['photoBase64'].toString().isNotEmpty) {
+    if (_userData != null &&
+        _userData!['photoBase64'] != null &&
+        _userData!['photoBase64'].toString().isNotEmpty) {
       try {
         profileImage = MemoryImage(base64Decode(_userData!['photoBase64']));
       } catch (_) {}
@@ -483,7 +509,8 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
             children: [
               IconButton(
                 // UBAH: Icon notifikasi jadi putih
-                icon: const Icon(Icons.notifications_none_rounded, color: primaryBlue, size: 28),
+                icon: const Icon(Icons.notifications_none_rounded,
+                    color: primaryBlue, size: 28),
                 onPressed: _showNotificationDialog,
               ),
               if (_unreadNotifications > 0)
@@ -492,11 +519,16 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                   top: 8,
                   child: Container(
                     padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                    constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                    decoration: const BoxDecoration(
+                        color: Colors.red, shape: BoxShape.circle),
+                    constraints:
+                        const BoxConstraints(minWidth: 16, minHeight: 16),
                     child: Text(
                       '$_unreadNotifications',
-                      style: const TextStyle(color: primaryBlue, fontSize: 9, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                          color: primaryBlue,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -510,21 +542,27 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                 width: 16,
                 height: 16,
                 // UBAH: Loading jadi putih
-                child: CircularProgressIndicator(color: primaryBlue, strokeWidth: 2),
+                child: CircularProgressIndicator(
+                    color: primaryBlue, strokeWidth: 2),
               ),
             ),
           GestureDetector(
             onTap: () async {
               await Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => UserProfileScreen(userId: widget.userId)));
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          UserProfileScreen(userId: widget.userId)));
               // Panggil fetch all data supaya kalau foto diganti langsung ter-update
               if (mounted) {
                 setState(() => _isLoading = true);
                 await _fetchAllData();
               }
             },
-            child: CircleAvatar(radius: 20, backgroundImage: profileImage, backgroundColor: Colors.white),
+            child: CircleAvatar(
+                radius: 20,
+                backgroundImage: profileImage,
+                backgroundColor: Colors.white),
           ),
         ]),
       ],
@@ -533,7 +571,9 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
 
   Widget _buildProfileSection() {
     ImageProvider profileImage = const AssetImage('assets/gambar/gambar_1.png');
-    if (_userData != null && _userData!['photoBase64'] != null && _userData!['photoBase64'].toString().isNotEmpty) {
+    if (_userData != null &&
+        _userData!['photoBase64'] != null &&
+        _userData!['photoBase64'].toString().isNotEmpty) {
       try {
         profileImage = MemoryImage(base64Decode(_userData!['photoBase64']));
       } catch (_) {}
@@ -544,18 +584,23 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
         Container(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 3), 
+            border: Border.all(color: Colors.white, width: 3),
           ),
-          child: CircleAvatar(radius: 50, backgroundImage: profileImage, backgroundColor: Colors.grey.shade300),
+          child: CircleAvatar(
+              radius: 50,
+              backgroundImage: profileImage,
+              backgroundColor: Colors.grey.shade300),
         ),
         const SizedBox(height: 12),
         // Ubah warna teks Nama menjadi PUTIH
         Text(_userData?['nama'] ?? 'Unknown User',
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white), 
+            style: const TextStyle(
+                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
             textAlign: TextAlign.center),
         const SizedBox(height: 4),
         // Ubah warna teks Universitas menjadi PUTIH transparant (white70)
-        Text(_userData?['asalKampus'] ?? '-', style: const TextStyle(fontSize: 14, color: Colors.white70)),
+        Text(_userData?['asalKampus'] ?? '-',
+            style: const TextStyle(fontSize: 14, color: Colors.white70)),
       ],
     );
   }
@@ -572,10 +617,14 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFDDE3EE))),
             child: Column(children: [
-              const Text("Periode Magang", style: TextStyle(fontSize: 12, color: Colors.grey)),
+              const Text("Periode Magang",
+                  style: TextStyle(fontSize: 12, color: Colors.grey)),
               const SizedBox(height: 8),
               Text(_calculatePeriode(),
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: primaryBlue)),
+                  style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: primaryBlue)),
             ]),
           ),
         ),
@@ -588,10 +637,14 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFDDE3EE))),
             child: Column(children: [
-              const Text("Divisi", style: TextStyle(fontSize: 12, color: Colors.grey)),
+              const Text("Divisi",
+                  style: TextStyle(fontSize: 12, color: Colors.grey)),
               const SizedBox(height: 8),
               Text(divisiName,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: primaryBlue),
+                  style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: primaryBlue),
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis),
@@ -603,35 +656,11 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
   }
 
   Widget _buildAbsenceHistory() {
-    ImageProvider profileImage = const AssetImage('assets/gambar/gambar_1.png');
-    if (_userData != null && _userData!['photoBase64'] != null && _userData!['photoBase64'].toString().isNotEmpty) {
-      try {
-        profileImage = MemoryImage(base64Decode(_userData!['photoBase64']));
-      } catch (_) {}
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text("Histori Absensi", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            GestureDetector(
-            onTap: () async {
-              await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => UserProfileScreen(userId: widget.userId)));
-                  
-              // UBAH: Panggil _fetchAllData agar data user (termasuk foto) ikut di-refresh
-              if (mounted) {
-                setState(() => _isLoading = true); // Opsional: Tampilkan loading indikator sejenak
-                await _fetchAllData();
-              }
-            },
-            child: CircleAvatar(radius: 20, backgroundImage: profileImage, backgroundColor: Colors.white),
-          ),
-          ],
-        ),
+        const Text("Histori Absensi",
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -658,10 +687,14 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
               border: Border.all(color: color, width: 2)),
           child: Center(
               child: Text(count.toString(),
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color))),
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: color))),
         ),
         const SizedBox(height: 6),
-        Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+        Text(label,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
       ],
     );
   }
@@ -670,26 +703,39 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _sudahAbsenHariIni ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+        color: _sudahAbsenHariIni
+            ? const Color(0xFFDCFCE7)
+            : const Color(0xFFFEE2E2),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          Icon(_sudahAbsenHariIni ? Icons.check_circle : Icons.warning_amber_rounded,
-              color: _sudahAbsenHariIni ? const Color(0xFF16A34A) : const Color(0xFFDC2626), size: 32),
+          Icon(
+              _sudahAbsenHariIni
+                  ? Icons.check_circle
+                  : Icons.warning_amber_rounded,
+              color: _sudahAbsenHariIni
+                  ? const Color(0xFF16A34A)
+                  : const Color(0xFFDC2626),
+              size: 32),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_todayDateStr, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(_todayDateStr,
+                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
                 const SizedBox(height: 2),
                 Text(
-                  _sudahAbsenHariIni ? "Anda sudah absen hari ini." : "Anda belum absen hari ini!",
+                  _sudahAbsenHariIni
+                      ? "Anda sudah absen hari ini."
+                      : "Anda belum absen hari ini!",
                   style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: _sudahAbsenHariIni ? const Color(0xFF16A34A) : const Color(0xFFDC2626)),
+                      color: _sudahAbsenHariIni
+                          ? const Color(0xFF16A34A)
+                          : const Color(0xFFDC2626)),
                 ),
               ],
             ),
@@ -709,7 +755,8 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
               foregroundColor: primaryBlue,
               side: const BorderSide(color: primaryBlue),
               padding: const EdgeInsets.symmetric(vertical: 14)),
-          child: const Text("Lihat Pemagang Lain", style: TextStyle(fontWeight: FontWeight.bold)),
+          child: const Text("Lihat Pemagang Lain",
+              style: TextStyle(fontWeight: FontWeight.bold)),
         ),
       );
     }
@@ -717,10 +764,13 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
     int totalPages = (_filteredInterns.length / _itemsPerPage).ceil();
     if (totalPages == 0) totalPages = 1;
     int startIndex = _currentPage * _itemsPerPage;
-    int endIndex = (startIndex + _itemsPerPage).clamp(0, _filteredInterns.length);
-    List<Map<String, dynamic>> displayedInterns = _filteredInterns.sublist(startIndex, endIndex);
-    List<DropdownMenuItem<String>> divItems =
-        _divisiMap.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList();
+    int endIndex =
+        (startIndex + _itemsPerPage).clamp(0, _filteredInterns.length);
+    List<Map<String, dynamic>> displayedInterns =
+        _filteredInterns.sublist(startIndex, endIndex);
+    List<DropdownMenuItem<String>> divItems = _divisiMap.entries
+        .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -732,7 +782,10 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
             _selectedDivisiFilter = 'Semua';
           }),
           child: const Text("List Pemagang",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryBlue)),
+              style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: primaryBlue)),
         ),
         const SizedBox(height: 12),
         Row(
@@ -751,7 +804,8 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                   fillColor: Colors.white,
                   contentPadding: const EdgeInsets.symmetric(vertical: 0),
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFDDE3EE))),
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(color: Color(0xFFDDE3EE))),
                 ),
               ),
             ),
@@ -764,9 +818,11 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFDDE3EE))),
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(color: Color(0xFFDDE3EE))),
                 ),
                 items: divItems,
                 onChanged: (val) {
@@ -781,11 +837,14 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
         ),
         const SizedBox(height: 16),
         if (displayedInterns.isEmpty)
-          const Padding(padding: EdgeInsets.all(20), child: Center(child: Text("Tidak ada pemagang ditemukan.")))
+          const Padding(
+              padding: EdgeInsets.all(20),
+              child: Center(child: Text("Tidak ada pemagang ditemukan.")))
         else
           ...displayedInterns.map((intern) {
             ImageProvider pImg = const AssetImage('assets/gambar/gambar_1.png');
-            if (intern['photoBase64'] != null && intern['photoBase64'].toString().isNotEmpty) {
+            if (intern['photoBase64'] != null &&
+                intern['photoBase64'].toString().isNotEmpty) {
               try {
                 pImg = MemoryImage(base64Decode(intern['photoBase64']));
               } catch (_) {}
@@ -794,11 +853,17 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
               margin: const EdgeInsets.only(bottom: 10),
               elevation: 0,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10), side: const BorderSide(color: Color(0xFFDDE3EE))),
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: Color(0xFFDDE3EE))),
               child: ListTile(
-                leading: CircleAvatar(backgroundImage: pImg, backgroundColor: Colors.grey.shade300),
-                title: Text(intern['nama'] ?? '-', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                subtitle: Text("${_divisiMap[intern['idDivisi']] ?? '-'} • ${intern['asalKampus'] ?? '-'}",
+                leading: CircleAvatar(
+                    backgroundImage: pImg,
+                    backgroundColor: Colors.grey.shade300),
+                title: Text(intern['nama'] ?? '-',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 14)),
+                subtitle: Text(
+                    "${_divisiMap[intern['idDivisi']] ?? '-'} • ${intern['asalKampus'] ?? '-'}",
                     style: const TextStyle(fontSize: 12)),
               ),
             );
@@ -809,11 +874,16 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
             children: [
               IconButton(
                   icon: const Icon(Icons.chevron_left),
-                  onPressed: _currentPage > 0 ? () => setState(() => _currentPage--) : null),
-              Text("Page ${_currentPage + 1} of $totalPages", style: const TextStyle(fontWeight: FontWeight.bold)),
+                  onPressed: _currentPage > 0
+                      ? () => setState(() => _currentPage--)
+                      : null),
+              Text("Page ${_currentPage + 1} of $totalPages",
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
               IconButton(
                   icon: const Icon(Icons.chevron_right),
-                  onPressed: _currentPage < totalPages - 1 ? () => setState(() => _currentPage++) : null),
+                  onPressed: _currentPage < totalPages - 1
+                      ? () => setState(() => _currentPage++)
+                      : null),
             ],
           )
       ],
@@ -827,14 +897,22 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
         Row(
           children: [
             const Text("Agenda Mendatang",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryBlue)),
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: primaryBlue)),
             const SizedBox(width: 8),
             if (_agendas.isNotEmpty)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: primaryBlue, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(
+                    color: primaryBlue,
+                    borderRadius: BorderRadius.circular(12)),
                 child: Text('${_agendas.length}',
-                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold)),
               ),
           ],
         ),
@@ -852,16 +930,19 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                 Icon(Icons.event_available, size: 40, color: Colors.grey),
                 SizedBox(height: 8),
                 Text("Tidak ada agenda dalam 30 hari ke depan.",
-                    style: TextStyle(color: Colors.grey, fontSize: 14), textAlign: TextAlign.center),
+                    style: TextStyle(color: Colors.grey, fontSize: 14),
+                    textAlign: TextAlign.center),
               ],
             ),
           )
         else
           ..._agendas.map((agenda) {
             DateTime tgl = (agenda['tanggal'] as Timestamp).toDate();
-            String tglStr = DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(tgl);
+            String tglStr =
+                DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(tgl);
             String waktu = agenda['jam'] ?? '-';
-            if (agenda['jamSelesai'] != null && agenda['jamSelesai'].toString().isNotEmpty) {
+            if (agenda['jamSelesai'] != null &&
+                agenda['jamSelesai'].toString().isNotEmpty) {
               waktu += " – ${agenda['jamSelesai']}";
             }
 
@@ -885,7 +966,12 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFDDE3EE)),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6, offset: const Offset(0, 2))],
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.04),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2))
+                ],
               ),
               child: IntrinsicHeight(
                 child: Row(
@@ -895,8 +981,9 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                       width: 5,
                       decoration: BoxDecoration(
                         color: sisaHariColor,
-                        borderRadius:
-                            const BorderRadius.only(topLeft: Radius.circular(12), bottomLeft: Radius.circular(12)),
+                        borderRadius: const BorderRadius.only(
+                            topLeft: Radius.circular(12),
+                            bottomLeft: Radius.circular(12)),
                       ),
                     ),
                     Expanded(
@@ -912,51 +999,69 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
                                   child: Text(
                                     agenda['judul'] ?? 'Agenda',
                                     style: const TextStyle(
-                                        fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1E2B3C)),
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                        color: Color(0xFF1E2B3C)),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
                                     color: sisaHariColor.withOpacity(0.1),
                                     borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: sisaHariColor.withOpacity(0.4)),
+                                    border: Border.all(
+                                        color: sisaHariColor.withOpacity(0.4)),
                                   ),
                                   child: Text(sisaHariLabel,
                                       style: TextStyle(
-                                          fontSize: 11, fontWeight: FontWeight.w600, color: sisaHariColor)),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: sisaHariColor)),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 8),
                             Row(children: [
-                              const Icon(Icons.calendar_today, size: 14, color: primaryBlue),
+                              const Icon(Icons.calendar_today,
+                                  size: 14, color: primaryBlue),
                               const SizedBox(width: 6),
                               Text(tglStr,
                                   style: const TextStyle(
-                                      fontSize: 12, color: Color(0xFF374151), fontWeight: FontWeight.w500)),
+                                      fontSize: 12,
+                                      color: Color(0xFF374151),
+                                      fontWeight: FontWeight.w500)),
                             ]),
                             const SizedBox(height: 4),
                             Row(children: [
-                              const Icon(Icons.access_time, size: 14, color: primaryBlue),
+                              const Icon(Icons.access_time,
+                                  size: 14, color: primaryBlue),
                               const SizedBox(width: 6),
                               Text(waktu,
                                   style: const TextStyle(
-                                      fontSize: 12, color: Color(0xFF374151), fontWeight: FontWeight.w500)),
+                                      fontSize: 12,
+                                      color: Color(0xFF374151),
+                                      fontWeight: FontWeight.w500)),
                             ]),
-                            if (agenda['deskripsi'] != null && agenda['deskripsi'].toString().isNotEmpty) ...[
+                            if (agenda['deskripsi'] != null &&
+                                agenda['deskripsi'].toString().isNotEmpty) ...[
                               const SizedBox(height: 6),
-                              const Divider(height: 1, color: Color(0xFFEEF0F4)),
+                              const Divider(
+                                  height: 1, color: Color(0xFFEEF0F4)),
                               const SizedBox(height: 6),
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Icon(Icons.notes, size: 14, color: Color(0xFF6B7A8D)),
+                                  const Icon(Icons.notes,
+                                      size: 14, color: Color(0xFF6B7A8D)),
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(agenda['deskripsi'],
-                                        style: const TextStyle(fontSize: 12, color: Color(0xFF4B5563), height: 1.4)),
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Color(0xFF4B5563),
+                                            height: 1.4)),
                                   ),
                                 ],
                               ),
