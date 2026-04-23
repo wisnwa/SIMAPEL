@@ -60,6 +60,19 @@
       return faceapi.euclideanDistance(new Float32Array(desc1), new Float32Array(desc2));
     };
 
+    window.fixIOSCameraPreview = function() {
+    // Menggunakan setTimeout untuk memastikan elemen video sudah dirender oleh Flutter ke DOM
+    setTimeout(function() {
+      var videoElements = document.getElementsByTagName('video');
+      for (var i = 0; i < videoElements.length; i++) {
+        // Atribut wajib untuk iOS WebKit agar video/kamera bisa auto-play dan tidak fullscreen
+        videoElements[i].setAttribute('playsinline', 'true');
+        videoElements[i].setAttribute('webkit-playsinline', 'true');
+        videoElements[i].setAttribute('muted', 'true'); // Seringkali iOS meminta video di-mute agar bisa autoplay
+      }
+    }, 500); // Jeda 500ms, bisa disesuaikan jika preview masih sering blank
+  };
+
     // --- SCRIPT PERBAIKAN KAMERA IOS (AUTO-RUN & SHADOW DOM PIERCING) ---
     setInterval(function () {
       let videos = [];
