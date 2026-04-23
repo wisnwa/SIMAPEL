@@ -1506,14 +1506,14 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             Stack(alignment: Alignment.center, children: [
               (kIsWeb
                   ? Container(
-                      width: double.infinity,
-                      height: 300,
-                      decoration: BoxDecoration(
-                        color: Colors.transparent, 
-                        borderRadius: kIsWeb ? null : BorderRadius.circular(12),
-                      ),
+                      width: double.infinity, height: 300,
+                      decoration: const BoxDecoration(color: Colors.transparent),
+                      clipBehavior: Clip.none, // TAMBAHKAN INI
                       child: _camReady && _camCtrl != null
-                          ? CameraPreview(_camCtrl!) 
+                          ? SizedBox( // TAMBAHKAN SIZEDBOX INI
+                              width: double.infinity, height: 300,
+                              child: CameraPreview(_camCtrl!)
+                            )
                           : Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [

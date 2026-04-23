@@ -241,7 +241,10 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
         children: [
           Positioned.fill(
             child: kIsWeb 
-                ? CameraPreview(_cameraController!) // Di web iOS, render langsung tanpa AspectRatio & Center
+                ? SizedBox( // TAMBAHKAN SIZEDBOX INI
+                    width: 280, height: 350,
+                    child: CameraPreview(_cameraController!),
+                  )
                 : Center(
                     child: AspectRatio(
                       aspectRatio: _cameraController!.value.aspectRatio,
@@ -259,6 +262,8 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
               border: kIsWeb ? null : Border.all(color: const Color(0xFF0066B3), width: 3),
               boxShadow: kIsWeb ? null : [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, spreadRadius: 5)],
             ),
+            clipBehavior: Clip.none, // TAMBAHKAN INI Wajib di web
+            child: _buildCameraOrPreview(),
           ),
           Positioned(
             bottom: 20,

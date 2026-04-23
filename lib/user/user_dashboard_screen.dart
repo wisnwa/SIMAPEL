@@ -603,34 +603,12 @@ class _UserDashboardScreenState extends State<UserDashboardScreen>
   }
 
   Widget _buildAbsenceHistory() {
-    ImageProvider profileImage = const AssetImage('assets/gambar/gambar_1.png');
-    if (_userData != null && _userData!['photoBase64'] != null && _userData!['photoBase64'].toString().isNotEmpty) {
-      try {
-        profileImage = MemoryImage(base64Decode(_userData!['photoBase64']));
-      } catch (_) {}
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text("Histori Absensi", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            GestureDetector(
-            onTap: () async {
-              await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => UserProfileScreen(userId: widget.userId)));
-                  
-              // UBAH: Panggil _fetchAllData agar data user (termasuk foto) ikut di-refresh
-              if (mounted) {
-                setState(() => _isLoading = true); // Opsional: Tampilkan loading indikator sejenak
-                await _fetchAllData();
-              }
-            },
-            child: CircleAvatar(radius: 20, backgroundImage: profileImage, backgroundColor: Colors.white),
-          ),
-          ],
+        const Text(
+          "Histori Absensi", 
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)
         ),
         const SizedBox(height: 12),
         Row(
