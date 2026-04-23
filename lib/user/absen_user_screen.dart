@@ -1509,12 +1509,10 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                       width: double.infinity,
                       height: 300,
                       decoration: BoxDecoration(
-                        // UBAH BARIS INI: Jangan gunakan warna hitam di web iOS
                         color: Colors.transparent, 
-                        // borderRadius: BorderRadius.circular(12), // (Opsional) matikan border radius di web jika masih error
+                        borderRadius: kIsWeb ? null : BorderRadius.circular(12),
                       ),
                       child: _camReady && _camCtrl != null
-                          // UBAH BARIS INI: Jangan dibungkus Center & AspectRatio
                           ? CameraPreview(_camCtrl!) 
                           : Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -1533,7 +1531,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                               ]),
                     )
                   : ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      // borderRadius: BorderRadius.circular(12),
                       child: Container(
                         width: double.infinity,
                         height: 300,

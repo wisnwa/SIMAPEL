@@ -255,9 +255,9 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
             height: 350,
             decoration: BoxDecoration(
               color: kIsWeb ? Colors.transparent : Colors.black, 
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFF0066B3), width: 3),
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, spreadRadius: 5)],
+              borderRadius: kIsWeb ? null : BorderRadius.circular(20),
+              border: kIsWeb ? null : Border.all(color: const Color(0xFF0066B3), width: 3),
+              boxShadow: kIsWeb ? null : [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, spreadRadius: 5)],
             ),
           ),
           Positioned(

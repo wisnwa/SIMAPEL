@@ -66,22 +66,33 @@
     };
 
     window.fixIOSCameraPreview = function () {
-    setTimeout(function () {
-      document.querySelectorAll('video').forEach(function (v) {
-        v.setAttribute('playsinline', '');
-        v.setAttribute('webkit-playsinline', '');
-        v.playsInline = true;
-        v.style.cssText +=
-          ';transform:translateZ(0);-webkit-transform:translateZ(0);' +
-          'will-change:transform;display:block;object-fit:cover;' +
-          'position:relative;z-index:0;';
-        if (v.paused) {
-          v.muted = true;
-          v.play().catch(function () {});
+      let attempts = 0;
+      // Cek setiap 500ms apakah elemen video sudah muncul dari Flutter
+      let checkVideo = setInterval(function () {
+        let videos = document.querySelectorAll('video');
+        if (videos.length > 0) {
+          videos.forEach(function (v) {
+            v.setAttribute('playsinline', '');
+            v.setAttribute('webkit-playsinline', '');
+            v.playsInline = true;
+            
+            // PAKSA DIMENSI AGAR TIDAK MENGHILANG (TIDAK ABU-ABU)
+            v.style.cssText +=
+              ';transform:translateZ(0);-webkit-transform:translateZ(0);' +
+              'display:block !important; object-fit:cover !important;' +
+              'width: 100% !important; height: 100% !important;'; 
+              
+            if (v.paused) {
+              v.muted = true;
+              v.play().catch(function () {});
+            }
+          });
+          clearInterval(checkVideo); // Hentikan pengecekan jika video sudah ketemu
         }
-      });
-    }, 300);
-  };
+        attempts++;
+        if (attempts > 10) clearInterval(checkVideo); // Nyerah setelah 5 detik
+      }, 500);
+    };
   </script>
 </head>
 <body>

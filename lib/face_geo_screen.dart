@@ -577,7 +577,7 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
                     decoration: BoxDecoration(
                       // UBAH BARIS INI: Warna diset transparan jika kIsWeb
                       color: kIsWeb ? Colors.transparent : Colors.black, 
-                      borderRadius: BorderRadius.circular(8)
+                      borderRadius: kIsWeb ? null : BorderRadius.circular(8)
                     ),
                     child: _isCameraInitialized && _isPreviewActive
                         ? (kIsWeb
