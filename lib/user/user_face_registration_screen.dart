@@ -243,22 +243,19 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
       return Stack(
         alignment: Alignment.center,
         children: [
-          // FIX: Gunakan RepaintBoundary & ClipRect (bukan ClipRRect)
+          // FIX SANGAT RINGAN UNTUK IOS SAFARI WEbGL
           Container(
             width: 280,
             height: 350,
-            color: Colors.black, // Fallback warna
-            child: RepaintBoundary( // KUNCI: Memisahkan layer kamera dari UI flutter
-              child: ClipRect(      // KUNCI: Gunakan ClipRect kotak biasa, paling aman di Safari
-                child: FittedBox(
-                  fit: BoxFit.cover,
-                  child: SizedBox(
-                    width: 100,
-                    height: 100 * _cameraController!.value.aspectRatio,
-                    child: CameraPreview(_cameraController!),
-                  ),
-                ),
-              ),
+            clipBehavior: Clip.hardEdge, // Berfungsi untuk Android agar tidak overflow
+            decoration: BoxDecoration(
+              color: Colors.transparent, // Kunci agar canvas bolong
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              height: double.infinity,
+              child: CameraPreview(_cameraController!), // TANPA FittedBox
             ),
           ),
           

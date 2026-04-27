@@ -1505,30 +1505,27 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             Stack(alignment: Alignment.center, children: [
               
               // --- MULAI PENGECEKAN PLATFORM (WEB VS NATIVE) ---
-              // FIX: Unified Camera Preview (Web & Native)
+              // FIX: Unified Camera Preview Sangat Ringan
               Container(
                 width: double.infinity,
                 height: 300,
-                color: Colors.black,
+                clipBehavior: Clip.hardEdge,
+                decoration: BoxDecoration(
+                  color: Colors.transparent, // Biarkan transparan
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: _camReady && _camCtrl != null
-                    ? RepaintBoundary(
-                        child: ClipRect(
-                          child: FittedBox(
-                            fit: BoxFit.cover,
-                            child: SizedBox(
-                              width: 100,
-                              height: 100 * _camCtrl!.value.aspectRatio,
-                              child: CameraPreview(_camCtrl!),
-                            ),
-                          ),
-                        ),
+                    ? SizedBox(
+                        width: double.infinity,
+                        height: double.infinity,
+                        child: CameraPreview(_camCtrl!), // TANPA FittedBox
                       )
                     : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.camera_front, size: 52, color: Colors.white.withOpacity(0.3)),
+                          Icon(Icons.camera_front, size: 52, color: Colors.grey.withOpacity(0.3)),
                           const SizedBox(height: 10),
-                          const CircularProgressIndicator(color: Colors.white54, strokeWidth: 2),
+                          const CircularProgressIndicator(color: Colors.grey, strokeWidth: 2),
                         ]),
               ),
               // --- SELESAI PENGECEKAN PLATFORM ---

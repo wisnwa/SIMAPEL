@@ -794,27 +794,24 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
               Stack(
                 alignment: Alignment.center,
                 children: [
-                  // FIX KAMERA UNTUK IOS & ANDROID
+                  // FIX: Preview Admin yang Sangat Ringan
                   Container(
                     width: double.infinity,
                     height: 280,
-                    color: Colors.black,
+                    clipBehavior: Clip.hardEdge,
+                    decoration: BoxDecoration(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                     child: _isCameraInitialized && _isPreviewActive
-                        ? RepaintBoundary(
-                            child: ClipRect(
-                              child: FittedBox(
-                                fit: BoxFit.cover,
-                                child: SizedBox(
-                                  width: 100,
-                                  height: 100 * _cameraController!.value.aspectRatio,
-                                  child: CameraPreview(_cameraController!),
-                                ),
-                              ),
-                            ),
+                        ? SizedBox(
+                            width: double.infinity,
+                            height: double.infinity,
+                            child: CameraPreview(_cameraController!), // TANPA FittedBox
                           )
-                        : Center(child: Icon(Icons.videocam_off, size: 60, color: Colors.white24)),
+                        : Center(child: Icon(Icons.videocam_off, size: 60, color: Colors.grey.withOpacity(0.5))),
                   ),
-                  
+
                   if (_isCameraInitialized &&
                       _adminFaceEmbedding != null &&
                       _isPreviewActive)

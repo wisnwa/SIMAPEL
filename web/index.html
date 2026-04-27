@@ -66,12 +66,11 @@
     });
     
     // ────────────────────────────────────────────────────────────
-    // IOS KAMERA FIX: HANYA INJEKSI ATRIBUT, JANGAN UBAH CSS
+    // IOS KAMERA FIX: CSS OBJECT-FIT
     // ────────────────────────────────────────────────────────────
     function _applyVideoFix(video) {
       if(video.hasAttribute('playsinline')) return; // Mencegah loop
 
-      // Wajib untuk iOS Safari agar tidak fullscreen dan tidak di-block
       video.setAttribute('playsinline', 'true');
       video.setAttribute('webkit-playsinline', 'true');
       video.setAttribute('muted', 'true');
@@ -79,7 +78,10 @@
       video.defaultMuted = true;
       video.playsInline = true;
 
-      // JANGAN MANIPULASI video.style DI SINI. Biarkan Flutter yang mengatur.
+      // KUNCI: Biarkan browser CSS yang menyesuaikan aspect ratio (bukan Flutter)
+      video.style.objectFit = 'cover';
+      video.style.width = '100%';
+      video.style.height = '100%';
     }
 
     function _observeRoot(root) {
