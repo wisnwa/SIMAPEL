@@ -70,6 +70,10 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
     } catch (e) {
       setState(() => _isCameraDenied = true);
       debugPrint("Error Inisialisasi Kamera: $e");
+      // TAMPILKAN LOG ERROR KE LAYAR AGAR ANDA TAHU
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Log Error Kamera: $e"), duration: const Duration(seconds: 5), backgroundColor: Colors.red)
+      );
     }
   }
 
@@ -239,33 +243,35 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
       return Stack(
         alignment: Alignment.center,
         children: [
-          Positioned.fill(
-            child: kIsWeb 
-                ? SizedBox( // TAMBAHKAN SIZEDBOX INI
-                    width: 280, height: 350,
-                    child: CameraPreview(_cameraController!),
-                  )
-                : Center(
-                    child: AspectRatio(
-                      aspectRatio: _cameraController!.value.aspectRatio,
-                      child: CameraPreview(_cameraController!),
-                    ),
-                  ),
+          // FIX: Gunakan Clip.hardEdge + FittedBox secara universal untuk Web/Mobile
+          Container(
+            width: 280,
+            height: 350,
+            clipBehavior: Clip.hardEdge, // MENCEGAH ANDROID OVERFLOW
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: FittedBox(
+              fit: BoxFit.cover,
+              child: SizedBox(
+                // Buat ukuran artifisial berdasarkan aspect ratio kamera
+                width: 100, 
+                height: 100 * _cameraController!.value.aspectRatio,
+                child: CameraPreview(_cameraController!),
+              ),
+            ),
           ),
-          // Bingkai Panduan Wajah (Fix Rekursi)
+          
+          // Bingkai Panduan Wajah
           IgnorePointer(
             child: Container(
               width: 280,
               height: 350,
               decoration: BoxDecoration(
-                color: Colors.transparent, // Wajib transparan agar kamera terlihat
-                borderRadius: kIsWeb ? null : BorderRadius.circular(20),
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: const Color(0xFF0066B3), width: 3),
-                boxShadow: kIsWeb ? null : [
-                  BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, spreadRadius: 5)
-                ],
               ),
-              clipBehavior: Clip.none,
             ),
           ),
           Positioned(
@@ -273,7 +279,7 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)),
-              child: const Text("Posisikan wajah di dalam garis oval", style: TextStyle(color: Colors.white, fontSize: 11)),
+              child: const Text("Posisikan wajah di dalam bingkai", style: TextStyle(color: Colors.white, fontSize: 11)),
             ),
           )
         ],

@@ -63,33 +63,61 @@
     // ────────────────────────────────────────────────────────────
     // IOS KAMERA FIX (Otomatis via MutationObserver & Fallback)
     // ────────────────────────────────────────────────────────────
+    // --- SISTEM FEEDBACK LOG ERROR JS ---
+    window.addEventListener('error', function(event) {
+      console.error("GLOBAL JS ERROR: ", event.message, " di ", event.filename, ":", event.lineno);
+      // Opsional: Buat alert jika ingin error muncul di layar HP saat testing
+      // alert("Error Kamera/JS: " + event.message); 
+    });
+
+    // ────────────────────────────────────────────────────────────
+    // IOS & ANDROID KAMERA FIX 
+    // ────────────────────────────────────────────────────────────
     function _applyVideoFix(video) {
+      if(video.hasAttribute('data-fixed')) return; // Cegah loop
+
       video.setAttribute('playsinline', 'true');
       video.setAttribute('webkit-playsinline', 'true');
       video.setAttribute('muted', 'true');
+      video.setAttribute('autoplay', 'true');
       video.playsInline = true;
       video.muted = true;
       video.defaultMuted = true;
       video.autoplay = true;
+      video.setAttribute('data-fixed', 'true'); // Tandai sudah di-fix
 
+      // Kunci untuk mencegah overflow di Android dan memunculkan di iOS
       Object.assign(video.style, {
-        display: 'block', opacity: '1', visibility: 'visible',
-        objectFit: 'cover', width: '100%', height: '100%',
-        transform: 'translateZ(0)', pointerEvents: 'none',
-        overflow: 'visible',
+        display: 'block', 
+        opacity: '1', 
+        visibility: 'visible',
+        objectFit: 'cover', // Penting agar video fit tanpa merusak aspect ratio
+        width: '100%', 
+        height: '100%',
+        maxWidth: '100%',
+        maxHeight: '100%',
+        position: 'absolute',
+        top: '0',
+        left: '0',
+        transform: 'translateZ(0)', 
+        pointerEvents: 'none',
+        zIndex: '0'
       });
 
       const pv = video.closest('flt-platform-view');
       if (pv) {
         Object.assign(pv.style, {
-          display: 'block', width: '100%', height: '100%',
-          opacity: '1', visibility: 'visible', overflow: 'visible',
-          clipPath: 'none', webkitClipPath: 'none',
+          display: 'block', 
+          width: '100%', 
+          height: '100%',
+          opacity: '1', 
+          visibility: 'visible',
+          overflow: 'hidden' // Cegah bocor keluar dari platform view
         });
       }
 
       if (video.paused) {
-        video.play().catch(() => {});
+        video.play().catch((e) => console.error("Gagal auto-play video:", e));
       }
     }
 
