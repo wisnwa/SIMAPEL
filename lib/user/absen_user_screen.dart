@@ -1506,28 +1506,30 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               
               // --- MULAI PENGECEKAN PLATFORM (WEB VS NATIVE) ---
               // FIX: Unified Camera Preview (Web & Native)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 300,
-                  child: _camReady && _camCtrl != null
-                      ? FittedBox(
-                          fit: BoxFit.cover,
-                          child: SizedBox(
-                            width: 100,
-                            height: 100 * _camCtrl!.value.aspectRatio,
-                            child: CameraPreview(_camCtrl!),
+              Container(
+                width: double.infinity,
+                height: 300,
+                color: Colors.black,
+                child: _camReady && _camCtrl != null
+                    ? RepaintBoundary(
+                        child: ClipRect(
+                          child: FittedBox(
+                            fit: BoxFit.cover,
+                            child: SizedBox(
+                              width: 100,
+                              height: 100 * _camCtrl!.value.aspectRatio,
+                              child: CameraPreview(_camCtrl!),
+                            ),
                           ),
-                        )
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.camera_front, size: 52, color: Colors.white.withOpacity(0.3)),
-                            const SizedBox(height: 10),
-                            const CircularProgressIndicator(color: Colors.white54, strokeWidth: 2),
-                          ]),
-                ),
+                        ),
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.camera_front, size: 52, color: Colors.white.withOpacity(0.3)),
+                          const SizedBox(height: 10),
+                          const CircularProgressIndicator(color: Colors.white54, strokeWidth: 2),
+                        ]),
               ),
               // --- SELESAI PENGECEKAN PLATFORM ---
 

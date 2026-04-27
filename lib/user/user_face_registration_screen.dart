@@ -243,19 +243,20 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
       return Stack(
         alignment: Alignment.center,
         children: [
-          // PENGGANTI: Gunakan ClipRRect murni TANPA Container background color
-          // agar kanvas CanvasKit bolong dan tembus pandang ke video di iOS
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: SizedBox(
-              width: 280,
-              height: 350,
-              child: FittedBox(
-                fit: BoxFit.cover,
-                child: SizedBox(
-                  width: 100,
-                  height: 100 * _cameraController!.value.aspectRatio,
-                  child: CameraPreview(_cameraController!),
+          // FIX: Gunakan RepaintBoundary & ClipRect (bukan ClipRRect)
+          Container(
+            width: 280,
+            height: 350,
+            color: Colors.black, // Fallback warna
+            child: RepaintBoundary( // KUNCI: Memisahkan layer kamera dari UI flutter
+              child: ClipRect(      // KUNCI: Gunakan ClipRect kotak biasa, paling aman di Safari
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  child: SizedBox(
+                    width: 100,
+                    height: 100 * _cameraController!.value.aspectRatio,
+                    child: CameraPreview(_cameraController!),
+                  ),
                 ),
               ),
             ),

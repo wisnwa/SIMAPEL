@@ -794,25 +794,27 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
               Stack(
                 alignment: Alignment.center,
                 children: [
-                  // FIX KAMERA UNTUK IOS (TIDAK HILANG) & ANDROID (TIDAK OVERFLOW)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 280,
-                      child: _isCameraInitialized && _isPreviewActive
-                          ? FittedBox(
-                              fit: BoxFit.cover,
-                              child: SizedBox(
-                                width: 100,
-                                height: 100 * _cameraController!.value.aspectRatio,
-                                child: CameraPreview(_cameraController!),
+                  // FIX KAMERA UNTUK IOS & ANDROID
+                  Container(
+                    width: double.infinity,
+                    height: 280,
+                    color: Colors.black,
+                    child: _isCameraInitialized && _isPreviewActive
+                        ? RepaintBoundary(
+                            child: ClipRect(
+                              child: FittedBox(
+                                fit: BoxFit.cover,
+                                child: SizedBox(
+                                  width: 100,
+                                  height: 100 * _cameraController!.value.aspectRatio,
+                                  child: CameraPreview(_cameraController!),
+                                ),
                               ),
-                            )
-                          : Center(child: Icon(Icons.videocam_off, size: 60, color: Colors.white24)),
-                    ),
+                            ),
+                          )
+                        : Center(child: Icon(Icons.videocam_off, size: 60, color: Colors.white24)),
                   ),
-
+                  
                   if (_isCameraInitialized &&
                       _adminFaceEmbedding != null &&
                       _isPreviewActive)

@@ -60,43 +60,26 @@
       return faceapi.euclideanDistance(new Float32Array(desc1), new Float32Array(desc2));
     };
 
-    // ────────────────────────────────────────────────────────────
-    // IOS KAMERA FIX (Otomatis via MutationObserver & Fallback)
-    // ────────────────────────────────────────────────────────────
     // --- SISTEM FEEDBACK LOG ERROR JS ---
     window.addEventListener('error', function(event) {
       console.error("GLOBAL JS ERROR: ", event.message, " di ", event.filename, ":", event.lineno);
-      // Opsional: Buat alert jika ingin error muncul di layar HP saat testing
-      // alert("Error Kamera/JS: " + event.message); 
     });
     
     // ────────────────────────────────────────────────────────────
-    // IOS & ANDROID KAMERA FIX (CANVASKIT / SKWASM)
+    // IOS KAMERA FIX: HANYA INJEKSI ATRIBUT, JANGAN UBAH CSS
     // ────────────────────────────────────────────────────────────
     function _applyVideoFix(video) {
-      if(video.hasAttribute('data-ios-fixed')) return;
+      if(video.hasAttribute('playsinline')) return; // Mencegah loop
 
-      // Atribut wajib iOS Safari
+      // Wajib untuk iOS Safari agar tidak fullscreen dan tidak di-block
       video.setAttribute('playsinline', 'true');
       video.setAttribute('webkit-playsinline', 'true');
+      video.setAttribute('muted', 'true');
       video.muted = true;
       video.defaultMuted = true;
-      video.autoplay = true;
+      video.playsInline = true;
 
-      // Paksa iPhone me-render video ini di layer hardware terpisah (KUNCI UTAMA iOS)
-      Object.assign(video.style, {
-        opacity: '1', 
-        visibility: 'visible',
-        display: 'block',
-        transform: 'translate3d(0, 0, 0)', 
-        pointerEvents: 'none'
-      });
-
-      video.setAttribute('data-ios-fixed', 'true');
-
-      if (video.paused) {
-        video.play().catch((e) => console.error("Auto-play diblokir:", e));
-      }
+      // JANGAN MANIPULASI video.style DI SINI. Biarkan Flutter yang mengatur.
     }
 
     function _observeRoot(root) {
@@ -107,7 +90,9 @@
           for (const node of mut.addedNodes) {
             if (!node || node.nodeType !== 1) continue;
             if (node.tagName === 'VIDEO') _applyVideoFix(node);
-            node.querySelectorAll && node.querySelectorAll('video').forEach(_applyVideoFix);
+            if (node.querySelectorAll) {
+              node.querySelectorAll('video').forEach(_applyVideoFix);
+            }
             if (node.shadowRoot) _observeRoot(node.shadowRoot);
           }
         }
@@ -121,16 +106,6 @@
     } else {
       _observeRoot(document);
     }
-
-    // Fallback timer
-    setInterval(() => {
-      document.querySelectorAll('video').forEach(_applyVideoFix);
-      document.querySelectorAll('flt-platform-view').forEach((pv) => {
-        if (pv.shadowRoot) {
-          pv.shadowRoot.querySelectorAll('video').forEach(_applyVideoFix);
-        }
-      });
-    }, 1500);
 
     window.fixIOSCameraPreview = function () {
       setTimeout(() => {
