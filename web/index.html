@@ -69,55 +69,33 @@
       // Opsional: Buat alert jika ingin error muncul di layar HP saat testing
       // alert("Error Kamera/JS: " + event.message); 
     });
-
+    
     // ────────────────────────────────────────────────────────────
-    // IOS & ANDROID KAMERA FIX 
+    // IOS & ANDROID KAMERA FIX (CANVASKIT / SKWASM)
     // ────────────────────────────────────────────────────────────
     function _applyVideoFix(video) {
-      if(video.hasAttribute('data-fixed')) return; // Cegah loop
+      if(video.hasAttribute('data-ios-fixed')) return;
 
+      // Atribut wajib iOS Safari
       video.setAttribute('playsinline', 'true');
       video.setAttribute('webkit-playsinline', 'true');
-      video.setAttribute('muted', 'true');
-      video.setAttribute('autoplay', 'true');
-      video.playsInline = true;
       video.muted = true;
       video.defaultMuted = true;
       video.autoplay = true;
-      video.setAttribute('data-fixed', 'true'); // Tandai sudah di-fix
 
-      // Kunci untuk mencegah overflow di Android dan memunculkan di iOS
+      // Paksa iPhone me-render video ini di layer hardware terpisah (KUNCI UTAMA iOS)
       Object.assign(video.style, {
-        display: 'block', 
         opacity: '1', 
         visibility: 'visible',
-        objectFit: 'cover', // Penting agar video fit tanpa merusak aspect ratio
-        width: '100%', 
-        height: '100%',
-        maxWidth: '100%',
-        maxHeight: '100%',
-        position: 'absolute',
-        top: '0',
-        left: '0',
-        transform: 'translateZ(0)', 
-        pointerEvents: 'none',
-        zIndex: '0'
+        display: 'block',
+        transform: 'translate3d(0, 0, 0)', 
+        pointerEvents: 'none'
       });
 
-      const pv = video.closest('flt-platform-view');
-      if (pv) {
-        Object.assign(pv.style, {
-          display: 'block', 
-          width: '100%', 
-          height: '100%',
-          opacity: '1', 
-          visibility: 'visible',
-          overflow: 'hidden' // Cegah bocor keluar dari platform view
-        });
-      }
+      video.setAttribute('data-ios-fixed', 'true');
 
       if (video.paused) {
-        video.play().catch((e) => console.error("Gagal auto-play video:", e));
+        video.play().catch((e) => console.error("Auto-play diblokir:", e));
       }
     }
 
@@ -132,17 +110,10 @@
             node.querySelectorAll && node.querySelectorAll('video').forEach(_applyVideoFix);
             if (node.shadowRoot) _observeRoot(node.shadowRoot);
           }
-          if (mut.target && mut.target.tagName === 'VIDEO') {
-            _applyVideoFix(mut.target);
-          }
         }
       });
 
-      obs.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden', 'src'] });
-
-      root.querySelectorAll('*').forEach((el) => {
-        if (el.shadowRoot) _observeRoot(el.shadowRoot);
-      });
+      obs.observe(root, { childList: true, subtree: true });
     }
 
     if (document.readyState === 'loading') {
@@ -151,23 +122,20 @@
       _observeRoot(document);
     }
 
+    // Fallback timer
     setInterval(() => {
       document.querySelectorAll('video').forEach(_applyVideoFix);
       document.querySelectorAll('flt-platform-view').forEach((pv) => {
         if (pv.shadowRoot) {
           pv.shadowRoot.querySelectorAll('video').forEach(_applyVideoFix);
-          _observeRoot(pv.shadowRoot);
         }
       });
-    }, 2000);
+    }, 1500);
 
     window.fixIOSCameraPreview = function () {
       setTimeout(() => {
         document.querySelectorAll('video').forEach(_applyVideoFix);
-        document.querySelectorAll('flt-platform-view').forEach((pv) => {
-          if (pv.shadowRoot) pv.shadowRoot.querySelectorAll('video').forEach(_applyVideoFix);
-        });
-      }, 300);
+      }, 500);
     };
   </script>
 </head>

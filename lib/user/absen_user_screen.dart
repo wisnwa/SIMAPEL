@@ -1506,32 +1506,28 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               
               // --- MULAI PENGECEKAN PLATFORM (WEB VS NATIVE) ---
               // FIX: Unified Camera Preview (Web & Native)
-              Container(
-                width: double.infinity,
-                height: 300,
-                clipBehavior: Clip.hardEdge, // Mencegah bocor/overflow di Android Web
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 300,
+                  child: _camReady && _camCtrl != null
+                      ? FittedBox(
+                          fit: BoxFit.cover,
+                          child: SizedBox(
+                            width: 100,
+                            height: 100 * _camCtrl!.value.aspectRatio,
+                            child: CameraPreview(_camCtrl!),
+                          ),
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.camera_front, size: 52, color: Colors.white.withOpacity(0.3)),
+                            const SizedBox(height: 10),
+                            const CircularProgressIndicator(color: Colors.white54, strokeWidth: 2),
+                          ]),
                 ),
-                child: _camReady && _camCtrl != null
-                    ? FittedBox(
-                        fit: BoxFit.cover, // Membuat video fit menutupi ruang tanpa mengubah rasio
-                        child: SizedBox(
-                          width: 100,
-                          height: 100 * _camCtrl!.value.aspectRatio,
-                          child: CameraPreview(_camCtrl!),
-                        ),
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.camera_front, size: 52, color: Colors.white.withOpacity(0.3)),
-                          const SizedBox(height: 10),
-                          const CircularProgressIndicator(color: Colors.white54, strokeWidth: 2),
-                          const SizedBox(height: 8),
-                          Text('Memuat kamera...', style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 12)),
-                        ]),
               ),
               // --- SELESAI PENGECEKAN PLATFORM ---
 

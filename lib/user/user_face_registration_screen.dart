@@ -243,21 +243,20 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
       return Stack(
         alignment: Alignment.center,
         children: [
-          // FIX: Gunakan Clip.hardEdge + FittedBox secara universal untuk Web/Mobile
-          Container(
-            width: 280,
-            height: 350,
-            clipBehavior: Clip.hardEdge, // MENCEGAH ANDROID OVERFLOW
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: FittedBox(
-              fit: BoxFit.cover,
-              child: SizedBox(
-                // Buat ukuran artifisial berdasarkan aspect ratio kamera
-                width: 100, 
-                height: 100 * _cameraController!.value.aspectRatio,
-                child: CameraPreview(_cameraController!),
+          // PENGGANTI: Gunakan ClipRRect murni TANPA Container background color
+          // agar kanvas CanvasKit bolong dan tembus pandang ke video di iOS
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: SizedBox(
+              width: 280,
+              height: 350,
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width: 100,
+                  height: 100 * _cameraController!.value.aspectRatio,
+                  child: CameraPreview(_cameraController!),
+                ),
               ),
             ),
           ),

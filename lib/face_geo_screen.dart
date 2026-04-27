@@ -795,27 +795,22 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
                 alignment: Alignment.center,
                 children: [
                   // FIX KAMERA UNTUK IOS (TIDAK HILANG) & ANDROID (TIDAK OVERFLOW)
-                  Container(
-                    width: double.infinity,
-                    height: 280,
-                    clipBehavior: Clip.hardEdge, // Kunci cegah overflow
-                    decoration: BoxDecoration(
-                      color: Colors.black,
-                      borderRadius: BorderRadius.circular(8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 280,
+                      child: _isCameraInitialized && _isPreviewActive
+                          ? FittedBox(
+                              fit: BoxFit.cover,
+                              child: SizedBox(
+                                width: 100,
+                                height: 100 * _cameraController!.value.aspectRatio,
+                                child: CameraPreview(_cameraController!),
+                              ),
+                            )
+                          : Center(child: Icon(Icons.videocam_off, size: 60, color: Colors.white24)),
                     ),
-                    child: _isCameraInitialized && _isPreviewActive
-                        ? FittedBox(
-                            fit: BoxFit.cover,
-                            child: SizedBox(
-                              width: 100,
-                              height:
-                                  100 * _cameraController!.value.aspectRatio,
-                              child: CameraPreview(_cameraController!),
-                            ),
-                          )
-                        : Center(
-                            child: Icon(Icons.videocam_off,
-                                size: 60, color: Colors.white24)),
                   ),
 
                   if (_isCameraInitialized &&
