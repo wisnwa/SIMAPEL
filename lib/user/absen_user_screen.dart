@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
@@ -8,18 +7,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 
-// ── JS Interop untuk face-api.js ─────────────────────────────────────────────
-import 'dart:js_interop';
-import 'dart:js_interop_unsafe';
-
-@JS('getFaceDescriptor')
-external JSPromise getFaceDescriptorJS(JSString base64Image);
-
-@JS('compareFaces')
-external JSNumber compareFacesJS(JSArray desc1, JSArray desc2);
-
-@JS('fixIOSCameraPreview')
-external void fixIOSCameraPreviewJS();
+import '../face_recognition_service.dart';
+import '../js_face_api.dart';
 
 // ============================================================
 // MODEL
@@ -29,8 +18,8 @@ class LokasiAbsen {
   final String nama;
   final double lat;
   final double lng;
-  final int    radius;
-  final bool   aktif;
+  final int radius;
+  final bool aktif;
 
   LokasiAbsen({
     required this.id,
@@ -42,12 +31,12 @@ class LokasiAbsen {
   });
 
   factory LokasiAbsen.fromMap(Map<String, dynamic> m) => LokasiAbsen(
-        id    : m['id']      ?? '',
-        nama  : m['nama']    ?? '',
-        lat   : (m['lat']    as num).toDouble(),
-        lng   : (m['lng']    as num).toDouble(),
+        id: m['id'] ?? '',
+        nama: m['nama'] ?? '',
+        lat: (m['lat'] as num).toDouble(),
+        lng: (m['lng'] as num).toDouble(),
         radius: (m['radius'] as num).toInt(),
-        aktif : m['aktif']   ?? true,
+        aktif: m['aktif'] ?? true,
       );
 }
 
@@ -64,49 +53,48 @@ class AbsenUserScreen extends StatefulWidget {
 
 class _AbsenUserScreenState extends State<AbsenUserScreen>
     with SingleTickerProviderStateMixin {
-
   // ── Warna (konsisten dengan presensi_screen, face_geo_screen, permission_screen)
-  static const Color primaryBlue   = Color(0xFF0066B3);
-  static const Color lightBlue     = Color(0xFFE8F4FD);
-  static const Color bgGrey        = Color(0xFFF5F6FA);
-  static const Color borderColor   = Color(0xFFDDE3EE);
-  static const Color textDark      = Color(0xFF1E2B3C);
-  static const Color textGrey      = Color(0xFF6B7A8D);
-  static const Color successGreen  = Color(0xFF16A34A);
+  static const Color primaryBlue = Color(0xFF0066B3);
+  static const Color lightBlue = Color(0xFFE8F4FD);
+  static const Color bgGrey = Color(0xFFF5F6FA);
+  static const Color borderColor = Color(0xFFDDE3EE);
+  static const Color textDark = Color(0xFF1E2B3C);
+  static const Color textGrey = Color(0xFF6B7A8D);
+  static const Color successGreen = Color(0xFF16A34A);
   static const Color warningOrange = Color(0xFFD97706);
-  static const Color dangerRed     = Color(0xFFDC2626);
+  static const Color dangerRed = Color(0xFFDC2626);
 
   // ── Alur: idle → cek_lokasi → face_id → catatan → selesai ─────────────────
-  String _step      = 'idle';
+  String _step = 'idle';
   String _tipeAbsen = ''; // 'check_in' | 'check_out'
 
   // ── Lokasi ─────────────────────────────────────────────────────────────────
-  Position?         _currentPos;
-  String            _lokasiStatus    = 'Belum dicek';
-  LokasiAbsen?      _lokasiTerdekat;
-  bool              _dalamRadius     = false;
-  bool              _isLoadingLokasi = false;
-  List<LokasiAbsen> _daftarLokasi    = [];
+  Position? _currentPos;
+  String _lokasiStatus = 'Belum dicek';
+  LokasiAbsen? _lokasiTerdekat;
+  bool _dalamRadius = false;
+  bool _isLoadingLokasi = false;
+  List<LokasiAbsen> _daftarLokasi = [];
 
   // ── Face ID ────────────────────────────────────────────────────────────────
   CameraController? _camCtrl;
-  bool              _camReady        = false;
-  String            _faceStatus      = 'menunggu';
-  Timer?            _faceScanTimer;
-  String?           _fotoCheckBase64;
-  bool              _faceVerified    = false;
+  bool _camReady = false;
+  String _faceStatus = 'menunggu';
+  Timer? _faceScanTimer;
+  String? _fotoCheckBase64;
+  bool _faceVerified = false;
 
   // Konfigurasi dari admin (face_geo_screen.dart)
   List<dynamic>? _userFaceEmbedding;
-  double         _sensitivity    = 0.6;
-  bool           _faceIdEnabled  = true;
+  double _sensitivity = 0.6;
+  bool _faceIdEnabled = true;
 
   // ── Catatan kegiatan checkout ──────────────────────────────────────────────
   final TextEditingController _kegiatanController = TextEditingController();
 
   // ── Data absen hari ini ────────────────────────────────────────────────────
-  bool    _sudahCheckIn  = false;
-  bool    _sudahCheckOut = false;
+  bool _sudahCheckIn = false;
+  bool _sudahCheckOut = false;
   String? _waktuCheckIn;
   String? _waktuCheckOut;
 
@@ -114,8 +102,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   // Sama persis dengan convention permission_screen.dart:
   //   '{widget.userId}_${DateFormat('yyyyMMdd').format(date)}'
   // Di sini kita pakai format yang sama agar dokumen tidak overlap
-  String  _docId    = '';
-  String  _todayKey = ''; // yyyy_MM_dd
+  String _docId = '';
+  String _todayKey = ''; // yyyy_MM_dd
 
   // Status dokumen hari ini (bisa: null / 'hadir' / 'Izin' / 'Sakit' / 'alfa')
   String? _statusHariIni;
@@ -125,29 +113,32 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   String? _idDivisiUser;
 
   // ── State umum ─────────────────────────────────────────────────────────────
-  bool _isLoading    = true;
+  bool _isLoading = true;
   bool _isProcessing = false;
 
   // ── Jam & tanggal ──────────────────────────────────────────────────────────
   late Timer _clockTimer;
-  String _jamSekarang     = '';
+  String _jamSekarang = '';
   String _tanggalSekarang = '';
 
   // ── Animasi pulse ──────────────────────────────────────────────────────────
   late AnimationController _pulseCtrl;
-  late Animation<double>   _pulseAnim;
+  late Animation<double> _pulseAnim;
 
   @override
   void initState() {
     super.initState();
     _updateClock();
-    _clockTimer = Timer.periodic(
-        const Duration(seconds: 1), (_) => _updateClock());
-    _pulseCtrl = AnimationController(
-        vsync: this, duration: const Duration(seconds: 2))
-      ..repeat(reverse: true);
-    _pulseAnim = Tween<double>(begin: 0.95, end: 1.05).animate(
-        CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut));
+    _clockTimer =
+        Timer.periodic(const Duration(seconds: 1), (_) => _updateClock());
+    _pulseCtrl =
+        AnimationController(vsync: this, duration: const Duration(seconds: 2))
+          ..repeat(reverse: true);
+    _pulseAnim = Tween<double>(begin: 0.95, end: 1.05)
+        .animate(CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut));
+    if (!kIsWeb) {
+      FaceRecognitionService.initMobile();
+    }
     _loadInitialData();
   }
 
@@ -165,7 +156,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     final now = DateTime.now();
     if (mounted) {
       setState(() {
-        _jamSekarang     = DateFormat('HH:mm:ss').format(now);
+        _jamSekarang = DateFormat('HH:mm:ss').format(now);
         _tanggalSekarang =
             DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(now);
       });
@@ -184,9 +175,9 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   Future<void> _loadInitialData() async {
     try {
-      final now      = DateTime.now();
-      _todayKey      = DateFormat('yyyy_MM_dd').format(now);
-      _docId         = _buildDocId(widget.userId, now);
+      final now = DateTime.now();
+      _todayKey = DateFormat('yyyy_MM_dd').format(now);
+      _docId = _buildDocId(widget.userId, now);
 
       // 1. Konfigurasi admin: Face ID + Geofencing
       final configDoc = await FirebaseFirestore.instance
@@ -198,7 +189,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         final cfg = configDoc.data()!;
         if (cfg['faceId'] != null) {
           _faceIdEnabled = cfg['faceId']['isEnabled'] ?? true;
-          _sensitivity   =
+          _sensitivity =
               (cfg['faceId']['sensitivity'] as num?)?.toDouble() ?? 0.6;
         }
         if (cfg['daftarLokasi'] != null) {
@@ -216,10 +207,11 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           .get();
 
       if (userDoc.exists && userDoc.data() != null) {
-        final ud          = userDoc.data()!;
-        _namaUser         = ud['nama']        ?? 'User';
-        _idDivisiUser     = ud['idDivisi']    ?? 'unknown';
-        _userFaceEmbedding = ud['face_embedding']; // per-user, bukan admin global
+        final ud = userDoc.data()!;
+        _namaUser = ud['nama'] ?? 'User';
+        _idDivisiUser = ud['idDivisi'] ?? 'unknown';
+        _userFaceEmbedding =
+            ud['face_embedding']; // per-user, bukan admin global
       }
 
       // 3. Cek dokumen absen hari ini via docId (bukan query where)
@@ -249,17 +241,17 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       if (!doc.exists || doc.data() == null) {
         // Belum ada dokumen hari ini
         _statusHariIni = null;
-        _sudahCheckIn  = false;
+        _sudahCheckIn = false;
         _sudahCheckOut = false;
-        _waktuCheckIn  = null;
+        _waktuCheckIn = null;
         _waktuCheckOut = null;
         return;
       }
 
-      final d          = doc.data()!;
-      _statusHariIni   = d['status']?.toString();
-      _sudahCheckIn    = d['checkIn'] != null;
-      _sudahCheckOut   = d['checkOut'] != null;
+      final d = doc.data()!;
+      _statusHariIni = d['status']?.toString();
+      _sudahCheckIn = d['checkIn'] != null;
+      _sudahCheckOut = d['checkOut'] != null;
 
       if (d['checkIn']?['jam'] != null) {
         _waktuCheckIn = DateFormat('HH:mm')
@@ -284,19 +276,17 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   Future<void> _writeMissingAlfaDays() async {
     if (_namaUser == null) return;
 
-    final db  = FirebaseFirestore.instance;
+    final db = FirebaseFirestore.instance;
     final now = DateTime.now();
 
     // Ambil tanggal mulai magang dari data user (opsional, fallback 30 hari)
     DateTime startCheck = now.subtract(const Duration(days: 30));
     try {
-      final userDoc =
-          await db.collection('users').doc(widget.userId).get();
+      final userDoc = await db.collection('users').doc(widget.userId).get();
       final periodeRaw = userDoc.data()?['periodeMagang'] as String?;
       if (periodeRaw != null && periodeRaw.contains(' - ')) {
         final parts = periodeRaw.split(' - ');
-        final parsed =
-            DateFormat('d/M/yyyy').tryParse(parts[0].trim());
+        final parsed = DateFormat('d/M/yyyy').tryParse(parts[0].trim());
         if (parsed != null && parsed.isAfter(startCheck)) {
           startCheck = parsed;
         }
@@ -304,8 +294,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     } catch (_) {}
 
     // Iterasi tiap hari dari startCheck s/d kemarin
-    DateTime cursor = DateTime(
-        startCheck.year, startCheck.month, startCheck.day);
+    DateTime cursor =
+        DateTime(startCheck.year, startCheck.month, startCheck.day);
     final yesterday = DateTime(now.year, now.month, now.day)
         .subtract(const Duration(days: 1));
 
@@ -314,24 +304,22 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     while (!cursor.isAfter(yesterday)) {
       // Hanya hari kerja (1=Senin … 5=Jumat)
       if (cursor.weekday <= 5) {
-        final alfaDocId  =
-            _buildDocId(widget.userId, cursor);
-        final alfaTglKey =
-            DateFormat('yyyy_MM_dd').format(cursor);
+        final alfaDocId = _buildDocId(widget.userId, cursor);
+        final alfaTglKey = DateFormat('yyyy_MM_dd').format(cursor);
 
         // Gunakan set dengan merge:false hanya jika belum ada
         final docRef = db.collection('absensi').doc(alfaDocId);
         writes.add(docRef.get().then((snap) {
           if (!snap.exists) {
             return docRef.set({
-              'idUser'   : widget.userId,
-              'idDivisi' : _idDivisiUser ?? 'unknown',
-              'nama'     : _namaUser ?? '-',
-              'tanggal'  : alfaTglKey,
-              'status'   : 'alfa',
-              'checkIn'  : null,
-              'checkOut' : null,
-              'lampiran' : null,
+              'idUser': widget.userId,
+              'idDivisi': _idDivisiUser ?? 'unknown',
+              'nama': _namaUser ?? '-',
+              'tanggal': alfaTglKey,
+              'status': 'alfa',
+              'checkIn': null,
+              'checkOut': null,
+              'lampiran': null,
               'createdAt': FieldValue.serverTimestamp(),
             });
           }
@@ -354,12 +342,12 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   Future<void> _mulaiAbsen(String tipe) async {
     setState(() {
-      _tipeAbsen       = tipe;
-      _step            = 'cek_lokasi';
-      _dalamRadius     = false;
-      _faceVerified    = false;
+      _tipeAbsen = tipe;
+      _step = 'cek_lokasi';
+      _dalamRadius = false;
+      _faceVerified = false;
       _fotoCheckBase64 = null;
-      _lokasiStatus    = 'Mengecek lokasi...';
+      _lokasiStatus = 'Mengecek lokasi...';
       _isLoadingLokasi = true;
     });
     await _cekLokasi(autoLanjut: true);
@@ -368,13 +356,13 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   Future<void> _cekLokasi({bool autoLanjut = false}) async {
     setState(() {
       _isLoadingLokasi = true;
-      _lokasiStatus    = 'Mengecek lokasi...';
+      _lokasiStatus = 'Mengecek lokasi...';
     });
 
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
         setState(() {
-          _lokasiStatus    = 'GPS tidak aktif. Nyalakan GPS!';
+          _lokasiStatus = 'GPS tidak aktif. Nyalakan GPS!';
           _isLoadingLokasi = false;
         });
         return;
@@ -385,7 +373,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         perm = await Geolocator.requestPermission();
         if (perm == LocationPermission.denied) {
           setState(() {
-            _lokasiStatus    = 'Izin lokasi ditolak';
+            _lokasiStatus = 'Izin lokasi ditolak';
             _isLoadingLokasi = false;
           });
           return;
@@ -397,18 +385,18 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
       LokasiAbsen? nearest;
       double nearestDist = double.infinity;
-      bool   insideAny   = false;
+      bool insideAny = false;
 
       for (var lok in _daftarLokasi) {
         final dist = Geolocator.distanceBetween(
             pos.latitude, pos.longitude, lok.lat, lok.lng);
         if (dist < nearestDist) {
           nearestDist = dist;
-          nearest     = lok;
+          nearest = lok;
         }
         if (dist <= lok.radius) {
-          insideAny   = true;
-          nearest     = lok;
+          insideAny = true;
+          nearest = lok;
           nearestDist = dist;
           break;
         }
@@ -419,11 +407,11 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           : '${(nearestDist / 1000).toStringAsFixed(1)} km';
 
       setState(() {
-        _currentPos      = pos;
-        _lokasiTerdekat  = nearest;
-        _dalamRadius     = insideAny;
+        _currentPos = pos;
+        _lokasiTerdekat = nearest;
+        _dalamRadius = insideAny;
         _isLoadingLokasi = false;
-        _lokasiStatus    = insideAny
+        _lokasiStatus = insideAny
             ? '✓ Dalam zona: ${nearest?.nama ?? '-'}'
             : 'Di luar zona ($distStr dari ${nearest?.nama ?? '-'})';
       });
@@ -443,7 +431,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       }
     } catch (e) {
       setState(() {
-        _lokasiStatus    = 'Gagal mendapatkan lokasi';
+        _lokasiStatus = 'Gagal mendapatkan lokasi';
         _isLoadingLokasi = false;
       });
     }
@@ -455,8 +443,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   Future<void> _mulaiScanWajah() async {
     // Validasi: user harus punya face_embedding sendiri
-    if (_userFaceEmbedding == null ||
-        (_userFaceEmbedding as List).isEmpty) {
+    if (_userFaceEmbedding == null || (_userFaceEmbedding as List).isEmpty) {
       _showSnack(
         'Data wajah Anda belum terdaftar. '
         'Hubungi admin untuk mendaftarkan wajah.',
@@ -467,8 +454,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     }
 
     setState(() {
-      _step         = 'face_id';
-      _faceStatus   = 'menunggu';
+      _step = 'face_id';
+      _faceStatus = 'menunggu';
       _faceVerified = false;
     });
 
@@ -483,8 +470,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           (c) => c.lensDirection == CameraLensDirection.front,
           orElse: () => cameras.first);
 
-      _camCtrl = CameraController(
-          front, ResolutionPreset.low, enableAudio: false);
+      _camCtrl =
+          CameraController(front, ResolutionPreset.low, enableAudio: false);
       await _camCtrl!.initialize();
       if (!mounted) return;
       setState(() => _camReady = true);
@@ -494,8 +481,10 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       _faceScanTimer = Timer.periodic(
         const Duration(milliseconds: 1500),
         (_) {
-          if (mounted && _step == 'face_id' &&
-              !_isProcessing && !_faceVerified) {
+          if (mounted &&
+              _step == 'face_id' &&
+              !_isProcessing &&
+              !_faceVerified) {
             _scanFrameWajah();
           }
         },
@@ -511,31 +500,25 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     setState(() => _faceStatus = 'scanning');
 
     try {
-      final xfile     = await _camCtrl!.takePicture();
-      final bytes     = await xfile.readAsBytes();
+      final xfile = await _camCtrl!.takePicture();
+      final bytes = await xfile.readAsBytes();
       final base64Str = base64Encode(bytes);
 
-      final liveDescJS =
-          await getFaceDescriptorJS(base64Str.toJS).toDart;
-
-      if (liveDescJS == null || liveDescJS.isUndefinedOrNull) {
+      final liveEmbedding =
+          await FaceRecognitionService.getFaceEmbedding(base64Str);
+      if (liveEmbedding == null) {
         if (mounted) setState(() => _faceStatus = 'merah');
         return;
       }
 
-      final jsLive  = liveDescJS as JSArray;
-      final dbArray =
-          JSArray.withLength(_userFaceEmbedding!.length);
-      for (int i = 0; i < _userFaceEmbedding!.length; i++) {
-        dbArray.setProperty(
-            i.toJS,
-            (_userFaceEmbedding![i] as num).toDouble().toJS);
-      }
-
-      final double distance   =
-          compareFacesJS(dbArray, jsLive).toDartDouble;
+      final dbEmbedding = _userFaceEmbedding!.cast<double>();
+      final double distance =
+          await FaceRecognitionService.compareFaceDescriptors(
+        dbEmbedding,
+        liveEmbedding,
+      );
       final double maxAllowed = 1.1 - _sensitivity;
-      final bool   cocok      = distance <= maxAllowed;
+      final bool cocok = distance <= maxAllowed;
 
       debugPrint(
           '[FaceID] userId=${widget.userId} dist=$distance max=$maxAllowed cocok=$cocok');
@@ -543,7 +526,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       if (mounted) setState(() => _faceStatus = cocok ? 'hijau' : 'merah');
 
       if (cocok && mounted && !_faceVerified) {
-        _faceVerified    = true;
+        _faceVerified = true;
         _fotoCheckBase64 = base64Str;
         _faceScanTimer?.cancel();
 
@@ -565,7 +548,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   void _hentikanKamera() {
     _faceScanTimer?.cancel();
     _camCtrl?.dispose();
-    _camCtrl  = null;
+    _camCtrl = null;
     _camReady = false;
   }
 
@@ -596,62 +579,60 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     _hentikanKamera();
 
     try {
-      final now      = DateTime.now();
-      final jamTs    = Timestamp.fromDate(now);
+      final now = DateTime.now();
+      final jamTs = Timestamp.fromDate(now);
       final geoPoint = _currentPos != null
           ? GeoPoint(_currentPos!.latitude, _currentPos!.longitude)
           : null;
-      final docRef   = FirebaseFirestore.instance
-          .collection('absensi')
-          .doc(_docId);
+      final docRef =
+          FirebaseFirestore.instance.collection('absensi').doc(_docId);
 
       if (_tipeAbsen == 'check_in') {
         // Gunakan set dengan merge:true agar tidak menimpa field lain
         // jika dokumen sudah ada (seharusnya belum, tapi aman)
         await docRef.set({
-          'idUser'   : widget.userId,
-          'idDivisi' : _idDivisiUser ?? 'unknown',
-          'nama'     : _namaUser     ?? '-',
-          'tanggal'  : _todayKey,
-          'status'   : 'hadir',
-          'lampiran' : null,
-          'checkIn'  : {
-            'jam'        : jamTs,
-            'lokasi'     : geoPoint,
-            'namaLokasi' : _lokasiTerdekat?.nama ?? '-',
-            'foto'       : _fotoCheckBase64,
+          'idUser': widget.userId,
+          'idDivisi': _idDivisiUser ?? 'unknown',
+          'nama': _namaUser ?? '-',
+          'tanggal': _todayKey,
+          'status': 'hadir',
+          'lampiran': null,
+          'checkIn': {
+            'jam': jamTs,
+            'lokasi': geoPoint,
+            'namaLokasi': _lokasiTerdekat?.nama ?? '-',
+            'foto': _fotoCheckBase64,
           },
-          'checkOut' : null,
+          'checkOut': null,
           'createdAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
 
         setState(() {
-          _sudahCheckIn  = true;
+          _sudahCheckIn = true;
           _statusHariIni = 'hadir';
-          _waktuCheckIn  = DateFormat('HH:mm').format(now);
-          _step          = 'selesai';
+          _waktuCheckIn = DateFormat('HH:mm').format(now);
+          _step = 'selesai';
         });
 
         await Future.delayed(const Duration(seconds: 2));
         if (mounted) setState(() => _step = 'idle');
-
       } else {
         // CHECK OUT — update dokumen yang sudah ada
         final kegiatan = _kegiatanController.text.trim();
         await docRef.update({
           'checkOut': {
-            'jam'        : jamTs,
-            'lokasi'     : geoPoint,
-            'namaLokasi' : _lokasiTerdekat?.nama ?? '-',
-            'kegiatan'   : kegiatan,   // ← kolom Ringkasan Aktivitas
-            'foto'       : _fotoCheckBase64,
+            'jam': jamTs,
+            'lokasi': geoPoint,
+            'namaLokasi': _lokasiTerdekat?.nama ?? '-',
+            'kegiatan': kegiatan, // ← kolom Ringkasan Aktivitas
+            'foto': _fotoCheckBase64,
           },
         });
 
         setState(() {
           _sudahCheckOut = true;
           _waktuCheckOut = DateFormat('HH:mm').format(now);
-          _step          = 'selesai';
+          _step = 'selesai';
         });
         _kegiatanController.clear();
 
@@ -668,8 +649,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   void _showSnack(String msg, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content:
-          Text(msg, style: const TextStyle(fontWeight: FontWeight.w600)),
+      content: Text(msg, style: const TextStyle(fontWeight: FontWeight.w600)),
       backgroundColor: isError ? dangerRed : successGreen,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -693,8 +673,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     if (_isLoading) {
       return const Scaffold(
           backgroundColor: bgGrey,
-          body: Center(
-              child: CircularProgressIndicator(color: primaryBlue)));
+          body: Center(child: CircularProgressIndicator(color: primaryBlue)));
     }
     return Scaffold(
       backgroundColor: bgGrey,
@@ -709,11 +688,16 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   Widget _buildBody() {
     switch (_step) {
-      case 'cek_lokasi': return _buildLokasiView();
-      case 'face_id':    return _buildFaceIdView();
-      case 'catatan':    return _buildCatatanView();
-      case 'selesai':    return _buildSelesaiView();
-      default:           return _buildIdleView();
+      case 'cek_lokasi':
+        return _buildLokasiView();
+      case 'face_id':
+        return _buildFaceIdView();
+      case 'catatan':
+        return _buildCatatanView();
+      case 'selesai':
+        return _buildSelesaiView();
+      default:
+        return _buildIdleView();
     }
   }
 
@@ -725,7 +709,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       decoration: const BoxDecoration(
         color: primaryBlue,
         borderRadius: BorderRadius.only(
-          bottomLeft:  Radius.circular(24),
+          bottomLeft: Radius.circular(24),
           bottomRight: Radius.circular(24),
         ),
       ),
@@ -738,8 +722,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                 _hentikanKamera();
                 _kegiatanController.clear();
                 setState(() {
-                  _step         = 'idle';
-                  _faceStatus   = 'menunggu';
+                  _step = 'idle';
+                  _faceStatus = 'menunggu';
                   _faceVerified = false;
                 });
               } else {
@@ -764,8 +748,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           const Spacer(),
           if (_step != 'idle')
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                   color: Colors.white.withOpacity(0.2),
                   borderRadius: BorderRadius.circular(20)),
@@ -787,7 +770,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         const SizedBox(height: 20),
 
         // Jam digital
-        Center(child: Column(children: [
+        Center(
+            child: Column(children: [
           Text(_jamSekarang,
               style: const TextStyle(
                   color: Colors.white,
@@ -811,29 +795,25 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               color: Colors.white.withOpacity(0.15),
               borderRadius: BorderRadius.circular(14)),
           child: Row(children: [
-            Expanded(child: _statusChip('Check In',
-                _waktuCheckIn ?? '--:--',
-                Icons.login_rounded, _sudahCheckIn)),
+            Expanded(
+                child: _statusChip('Check In', _waktuCheckIn ?? '--:--',
+                    Icons.login_rounded, _sudahCheckIn)),
             Container(
-                width: 1,
-                height: 40,
-                color: Colors.white.withOpacity(0.3)),
-            Expanded(child: _statusChip('Check Out',
-                _waktuCheckOut ?? '--:--',
-                Icons.logout_rounded, _sudahCheckOut)),
+                width: 1, height: 40, color: Colors.white.withOpacity(0.3)),
+            Expanded(
+                child: _statusChip('Check Out', _waktuCheckOut ?? '--:--',
+                    Icons.logout_rounded, _sudahCheckOut)),
           ]),
         ),
       ]),
     );
   }
 
-  Widget _statusChip(
-      String label, String value, IconData icon, bool done) {
+  Widget _statusChip(String label, String value, IconData icon, bool done) {
     return Column(children: [
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         Icon(icon,
-            color: done ? const Color(0xFF86EFAC) : Colors.white60,
-            size: 14),
+            color: done ? const Color(0xFF86EFAC) : Colors.white60, size: 14),
         const SizedBox(width: 4),
         Text(label,
             style: TextStyle(
@@ -853,7 +833,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   // ── IDLE VIEW ────────────────────────────────────────────────────────────────
   Widget _buildIdleView() {
-    final bool canCheckIn  = !_sudahCheckIn && !_isIzinAtauSakit;
+    final bool canCheckIn = !_sudahCheckIn && !_isIzinAtauSakit;
     final bool canCheckOut = _sudahCheckIn && !_sudahCheckOut;
 
     return SingleChildScrollView(
@@ -941,16 +921,22 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         else
           Row(children: [
             if (canCheckIn)
-              Expanded(child: _absenBtn(
-                  'Check In', 'Mulai kerja',
-                  Icons.login_rounded, primaryBlue,
-                  () => _mulaiAbsen('check_in'))),
+              Expanded(
+                  child: _absenBtn(
+                      'Check In',
+                      'Mulai kerja',
+                      Icons.login_rounded,
+                      primaryBlue,
+                      () => _mulaiAbsen('check_in'))),
             if (canCheckIn && canCheckOut) const SizedBox(width: 12),
             if (canCheckOut)
-              Expanded(child: _absenBtn(
-                  'Check Out', 'Selesai kerja',
-                  Icons.logout_rounded, warningOrange,
-                  () => _mulaiAbsen('check_out'))),
+              Expanded(
+                  child: _absenBtn(
+                      'Check Out',
+                      'Selesai kerja',
+                      Icons.logout_rounded,
+                      warningOrange,
+                      () => _mulaiAbsen('check_out'))),
           ]),
 
         const SizedBox(height: 16),
@@ -995,14 +981,13 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         const SizedBox(width: 10),
         Expanded(
             child: Text(msg,
-                style: TextStyle(
-                    fontSize: 12, color: c, height: 1.5))),
+                style: TextStyle(fontSize: 12, color: c, height: 1.5))),
       ]),
     );
   }
 
-  Widget _absenBtn(String label, String sub, IconData icon,
-      Color color, VoidCallback onTap) {
+  Widget _absenBtn(String label, String sub, IconData icon, Color color,
+      VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedBuilder(
@@ -1066,28 +1051,23 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                  color: lightBlue,
-                  borderRadius: BorderRadius.circular(10)),
-              child: const Icon(Icons.receipt_long,
-                  color: primaryBlue, size: 18)),
+                  color: lightBlue, borderRadius: BorderRadius.circular(10)),
+              child:
+                  const Icon(Icons.receipt_long, color: primaryBlue, size: 18)),
           const SizedBox(width: 10),
           const Text('Riwayat Hari Ini',
               style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: textDark)),
+                  fontSize: 14, fontWeight: FontWeight.w700, color: textDark)),
           const Spacer(),
           // Badge status hari ini
           if (_statusHariIni != null)
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                   color: _statusColor(_statusHariIni!).withOpacity(0.12),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                      color: _statusColor(_statusHariIni!)
-                          .withOpacity(0.4))),
+                      color: _statusColor(_statusHariIni!).withOpacity(0.4))),
               child: Text(_statusHariIni!,
                   style: TextStyle(
                       fontSize: 11,
@@ -1096,7 +1076,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             ),
         ]),
         const SizedBox(height: 14),
-
         if (_isIzinAtauSakit)
           _riwayatItemCustom(
             icon: Icons.event_busy,
@@ -1105,19 +1084,24 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             color: warningOrange,
           )
         else ...[
-          _riwayatItem(Icons.login_rounded, 'Check In',
+          _riwayatItem(
+              Icons.login_rounded,
+              'Check In',
               _waktuCheckIn != null
                   ? 'Pukul $_waktuCheckIn WIB'
                   : 'Belum absen',
-              _sudahCheckIn, primaryBlue),
+              _sudahCheckIn,
+              primaryBlue),
           const SizedBox(height: 10),
-          _riwayatItem(Icons.logout_rounded, 'Check Out',
+          _riwayatItem(
+              Icons.logout_rounded,
+              'Check Out',
               _waktuCheckOut != null
                   ? 'Pukul $_waktuCheckOut WIB'
                   : 'Belum absen',
-              _sudahCheckOut, warningOrange),
+              _sudahCheckOut,
+              warningOrange),
         ],
-
         if (_sudahCheckIn && _sudahCheckOut) ...[
           const SizedBox(height: 10),
           Container(
@@ -1126,10 +1110,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             decoration: BoxDecoration(
                 color: successGreen.withOpacity(0.08),
                 borderRadius: BorderRadius.circular(10)),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-              const Icon(Icons.timer_outlined,
-                  color: successGreen, size: 16),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Icon(Icons.timer_outlined, color: successGreen, size: 16),
               const SizedBox(width: 6),
               Text('Total jam kerja: ${_hitungJamKerja()}',
                   style: const TextStyle(
@@ -1145,28 +1127,34 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   Color _statusColor(String status) {
     switch (status.toLowerCase()) {
-      case 'hadir':  return successGreen;
-      case 'izin':   return primaryBlue;
-      case 'sakit':  return warningOrange;
-      case 'alfa':   return dangerRed;
-      default:       return textGrey;
+      case 'hadir':
+        return successGreen;
+      case 'izin':
+        return primaryBlue;
+      case 'sakit':
+        return warningOrange;
+      case 'alfa':
+        return dangerRed;
+      default:
+        return textGrey;
     }
   }
 
-  Widget _riwayatItem(IconData icon, String label, String value,
-      bool done, Color color) {
+  Widget _riwayatItem(
+      IconData icon, String label, String value, bool done, Color color) {
     return Row(children: [
       Container(
-          width: 38, height: 38,
+          width: 38,
+          height: 38,
           decoration: BoxDecoration(
               color: done ? color.withOpacity(0.1) : bgGrey,
               borderRadius: BorderRadius.circular(10)),
           child: Icon(icon, color: done ? color : textGrey, size: 18)),
       const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-        Text(label,
-            style: const TextStyle(fontSize: 12, color: textGrey)),
+      Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: textGrey)),
         Text(value,
             style: TextStyle(
                 fontSize: 14,
@@ -1176,9 +1164,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-            color: done
-                ? successGreen.withOpacity(0.1)
-                : const Color(0xFFF3F4F6),
+            color:
+                done ? successGreen.withOpacity(0.1) : const Color(0xFFF3F4F6),
             borderRadius: BorderRadius.circular(20)),
         child: Text(done ? 'Selesai' : 'Pending',
             style: TextStyle(
@@ -1196,21 +1183,20 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       required Color color}) {
     return Row(children: [
       Container(
-          width: 38, height: 38,
+          width: 38,
+          height: 38,
           decoration: BoxDecoration(
               color: color.withOpacity(0.1),
               borderRadius: BorderRadius.circular(10)),
           child: Icon(icon, color: color, size: 18)),
       const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-        Text(label,
-            style: const TextStyle(fontSize: 12, color: textGrey)),
+      Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: textGrey)),
         Text(value,
             style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: textDark)),
+                fontSize: 14, fontWeight: FontWeight.w700, color: textDark)),
       ])),
     ]);
   }
@@ -1267,10 +1253,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     try {
       final p1 = _waktuCheckIn!.split(':');
       final p2 = _waktuCheckOut!.split(':');
-      final d  = Duration(
-              hours: int.parse(p2[0]), minutes: int.parse(p2[1])) -
-          Duration(
-              hours: int.parse(p1[0]), minutes: int.parse(p1[1]));
+      final d = Duration(hours: int.parse(p2[0]), minutes: int.parse(p2[1])) -
+          Duration(hours: int.parse(p1[0]), minutes: int.parse(p1[1]));
       return '${d.inHours}j ${d.inMinutes.remainder(60)}m';
     } catch (_) {
       return '-';
@@ -1295,10 +1279,10 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           AnimatedBuilder(
             animation: _pulseAnim,
             builder: (_, c) => Transform.scale(
-                scale: _isLoadingLokasi ? _pulseAnim.value : 1.0,
-                child: c),
+                scale: _isLoadingLokasi ? _pulseAnim.value : 1.0, child: c),
             child: Container(
-              width: 130, height: 130,
+              width: 130,
+              height: 130,
               decoration: BoxDecoration(
                   color: statusColor.withOpacity(0.1),
                   shape: BoxShape.circle,
@@ -1308,10 +1292,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                       padding: const EdgeInsets.all(28),
                       child: CircularProgressIndicator(
                           color: statusColor, strokeWidth: 3))
-                  : Icon(
-                      _dalamRadius
-                          ? Icons.location_on
-                          : Icons.location_off,
+                  : Icon(_dalamRadius ? Icons.location_on : Icons.location_off,
                       color: statusColor, size: 56),
             ),
           ),
@@ -1325,20 +1306,16 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                         ? 'Di Luar Zona Absen'
                         : 'Memerlukan Akses Lokasi',
             style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: statusColor),
+                fontSize: 20, fontWeight: FontWeight.w800, color: statusColor),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 10),
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
                 color: statusColor.withOpacity(0.08),
                 borderRadius: BorderRadius.circular(12),
-                border:
-                    Border.all(color: statusColor.withOpacity(0.3))),
+                border: Border.all(color: statusColor.withOpacity(0.3))),
             child: Text(_lokasiStatus,
                 style: TextStyle(
                     fontSize: 13,
@@ -1352,9 +1329,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               'Lat: ${_currentPos!.latitude.toStringAsFixed(5)}, '
               'Lng: ${_currentPos!.longitude.toStringAsFixed(5)}',
               style: const TextStyle(
-                  fontSize: 11,
-                  color: textGrey,
-                  fontFamily: 'monospace'),
+                  fontSize: 11, color: textGrey, fontFamily: 'monospace'),
             ),
           ],
           const SizedBox(height: 24),
@@ -1367,8 +1342,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               decoration: BoxDecoration(
                   color: dangerRed.withOpacity(0.06),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                      color: dangerRed.withOpacity(0.3))),
+                  border: Border.all(color: dangerRed.withOpacity(0.3))),
               child: Column(children: [
                 const Icon(Icons.block, color: dangerRed, size: 36),
                 const SizedBox(height: 8),
@@ -1376,12 +1350,12 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                   'Absen tidak dapat dilakukan.\n'
                   'Anda berada di luar zona yang diizinkan.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 13, color: dangerRed, height: 1.5),
+                  style: TextStyle(fontSize: 13, color: dangerRed, height: 1.5),
                 ),
                 const SizedBox(height: 14),
                 Row(children: [
-                  Expanded(child: OutlinedButton.icon(
+                  Expanded(
+                      child: OutlinedButton.icon(
                     onPressed: () => _cekLokasi(autoLanjut: true),
                     style: OutlinedButton.styleFrom(
                         foregroundColor: tipeColor,
@@ -1394,7 +1368,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                         style: TextStyle(fontWeight: FontWeight.w600)),
                   )),
                   const SizedBox(width: 10),
-                  Expanded(child: OutlinedButton.icon(
+                  Expanded(
+                      child: OutlinedButton.icon(
                     onPressed: () => setState(() => _step = 'idle'),
                     style: OutlinedButton.styleFrom(
                         foregroundColor: textGrey,
@@ -1415,16 +1390,17 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                  color: lightBlue,
-                  borderRadius: BorderRadius.circular(12)),
+                  color: lightBlue, borderRadius: BorderRadius.circular(12)),
               child: Row(children: [
                 Icon(
                     _faceIdEnabled
                         ? Icons.face_retouching_natural
                         : Icons.check_circle,
-                    color: primaryBlue, size: 18),
+                    color: primaryBlue,
+                    size: 18),
                 const SizedBox(width: 8),
-                Expanded(child: Text(
+                Expanded(
+                    child: Text(
                   _faceIdEnabled
                       ? 'Lokasi valid! Menuju verifikasi Face ID...'
                       : 'Lokasi valid! Menyimpan absen...',
@@ -1434,7 +1410,9 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                       fontWeight: FontWeight.w600),
                 )),
                 const SizedBox(width: 8),
-                const SizedBox(width: 16, height: 16,
+                const SizedBox(
+                    width: 16,
+                    height: 16,
                     child: CircularProgressIndicator(
                         color: primaryBlue, strokeWidth: 2)),
               ]),
@@ -1446,25 +1424,23 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   // ── STEP 2: FACE ID VIEW ─────────────────────────────────────────────────────
   Widget _buildFaceIdView() {
-    Color  borderFace = const Color(0xFF9CA3AF);
-    String faceLabel  = 'Arahkan wajah ke kamera';
+    Color borderFace = const Color(0xFF9CA3AF);
+    String faceLabel = 'Arahkan wajah ke kamera';
     if (_faceStatus == 'scanning') {
       borderFace = warningOrange;
-      faceLabel  = 'Memindai wajah...';
+      faceLabel = 'Memindai wajah...';
     }
     if (_faceStatus == 'hijau') {
       borderFace = successGreen;
-      faceLabel  = 'Wajah cocok! Melanjutkan...';
+      faceLabel = 'Wajah cocok! Melanjutkan...';
     }
     if (_faceStatus == 'merah') {
       borderFace = dangerRed;
-      faceLabel  = 'Wajah tidak cocok. Coba lagi...';
+      faceLabel = 'Wajah tidak cocok. Coba lagi...';
     }
 
-    final tipeColor =
-        _tipeAbsen == 'check_in' ? primaryBlue : warningOrange;
-    final tipeLabel =
-        _tipeAbsen == 'check_in' ? 'Check In' : 'Check Out';
+    final tipeColor = _tipeAbsen == 'check_in' ? primaryBlue : warningOrange;
+    final tipeLabel = _tipeAbsen == 'check_in' ? 'Check In' : 'Check Out';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -1481,17 +1457,19 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               child: Icon(Icons.face_retouching_natural,
                   color: tipeColor, size: 20)),
           const SizedBox(width: 10),
-          Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Verifikasi Face ID — $tipeLabel',
-                style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: textDark)),
-            const Text(
-                'Kamera berjalan otomatis. Hadapkan wajah ke kamera.',
-                style: TextStyle(fontSize: 11, color: textGrey)),
-          ])),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text('Verifikasi Face ID — $tipeLabel',
+                    style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: textDark)),
+                const Text(
+                    'Kamera berjalan otomatis. Hadapkan wajah ke kamera.',
+                    style: TextStyle(fontSize: 11, color: textGrey)),
+              ])),
         ]),
         const SizedBox(height: 16),
 
@@ -1504,10 +1482,9 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               borderRadius: BorderRadius.circular(16)),
           child: Column(children: [
             Stack(alignment: Alignment.center, children: [
-              
               // --- MULAI PENGECEKAN PLATFORM (WEB VS NATIVE) ---
               (kIsWeb
-                  ? SizedBox( 
+                  ? SizedBox(
                       // 1. JIKA DI WEB: Pakai SizedBox TANPA efek clip sama sekali
                       width: double.infinity, height: 300,
                       child: _camReady && _camCtrl != null
@@ -1515,18 +1492,18 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                           : Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.camera_front,
-                                    size: 52,
-                                    color: Colors.grey.withOpacity(0.3)),
-                                const SizedBox(height: 10),
-                                const CircularProgressIndicator(
-                                    color: Colors.grey, strokeWidth: 2),
-                                const SizedBox(height: 8),
-                                Text('Memuat kamera...',
-                                    style: TextStyle(
-                                        color: Colors.grey.withOpacity(0.4),
-                                        fontSize: 12)),
-                              ]),
+                                  Icon(Icons.camera_front,
+                                      size: 52,
+                                      color: Colors.grey.withOpacity(0.3)),
+                                  const SizedBox(height: 10),
+                                  const CircularProgressIndicator(
+                                      color: Colors.grey, strokeWidth: 2),
+                                  const SizedBox(height: 8),
+                                  Text('Memuat kamera...',
+                                      style: TextStyle(
+                                          color: Colors.grey.withOpacity(0.4),
+                                          fontSize: 12)),
+                                ]),
                     )
                   : ClipRRect(
                       // 2. JIKA DI MOBILE NATIVE: Pakai ClipRRect karena aman
@@ -1540,19 +1517,19 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                             : Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(Icons.camera_front,
-                                      size: 52,
-                                      color: Colors.white.withOpacity(0.3)),
-                                  const SizedBox(height: 10),
-                                  const CircularProgressIndicator(
-                                      color: Colors.white54, strokeWidth: 2),
-                                  const SizedBox(height: 8),
-                                  Text('Memuat kamera...',
-                                      style: TextStyle(
-                                          color:
-                                              Colors.white.withOpacity(0.4),
-                                          fontSize: 12)),
-                                ]),
+                                    Icon(Icons.camera_front,
+                                        size: 52,
+                                        color: Colors.white.withOpacity(0.3)),
+                                    const SizedBox(height: 10),
+                                    const CircularProgressIndicator(
+                                        color: Colors.white54, strokeWidth: 2),
+                                    const SizedBox(height: 8),
+                                    Text('Memuat kamera...',
+                                        style: TextStyle(
+                                            color:
+                                                Colors.white.withOpacity(0.4),
+                                            fontSize: 12)),
+                                  ]),
                       ),
                     )),
               // --- SELESAI PENGECEKAN PLATFORM ---
@@ -1560,10 +1537,10 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               if (_camReady)
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
-                  width: 160, height: 200,
+                  width: 160,
+                  height: 200,
                   decoration: BoxDecoration(
-                      border:
-                          Border.all(color: borderFace, width: 3),
+                      border: Border.all(color: borderFace, width: 3),
                       borderRadius: BorderRadius.circular(12)),
                 ),
               if (_camReady)
@@ -1571,23 +1548,24 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                   bottom: 12,
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 300),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 7),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                     decoration: BoxDecoration(
                         color: Colors.black87,
                         borderRadius: BorderRadius.circular(20)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (_faceStatus == 'scanning')
                         const SizedBox(
-                            width: 10, height: 10,
+                            width: 10,
+                            height: 10,
                             child: CircularProgressIndicator(
                                 color: Colors.white, strokeWidth: 1.5))
                       else
                         Container(
-                            width: 8, height: 8,
+                            width: 8,
+                            height: 8,
                             decoration: BoxDecoration(
-                                color: borderFace,
-                                shape: BoxShape.circle)),
+                                color: borderFace, shape: BoxShape.circle)),
                       const SizedBox(width: 6),
                       Text(faceLabel,
                           style: TextStyle(
@@ -1608,17 +1586,18 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                 child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: const [
-                  SizedBox(
-                      width: 16, height: 16,
-                      child: CircularProgressIndicator(
-                          color: successGreen, strokeWidth: 2)),
-                  SizedBox(width: 10),
-                  Text('Menyimpan absen...',
-                      style: TextStyle(
-                          color: successGreen,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600)),
-                ]),
+                      SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              color: successGreen, strokeWidth: 2)),
+                      SizedBox(width: 10),
+                      Text('Menyimpan absen...',
+                          style: TextStyle(
+                              color: successGreen,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600)),
+                    ]),
               ),
             ],
           ]),
@@ -1634,22 +1613,23 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: borderColor)),
           child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Tips Face ID berhasil:',
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: textDark)),
-            SizedBox(height: 6),
-            Text('• Pastikan pencahayaan cukup terang',
-                style: TextStyle(fontSize: 12, color: textGrey)),
-            Text('• Posisikan wajah tepat di tengah kotak',
-                style: TextStyle(fontSize: 12, color: textGrey)),
-            Text('• Lepas masker atau penutup wajah',
-                style: TextStyle(fontSize: 12, color: textGrey)),
-            Text('• Tatap langsung ke kamera',
-                style: TextStyle(fontSize: 12, color: textGrey)),
-          ]),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Tips Face ID berhasil:',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: textDark)),
+                SizedBox(height: 6),
+                Text('• Pastikan pencahayaan cukup terang',
+                    style: TextStyle(fontSize: 12, color: textGrey)),
+                Text('• Posisikan wajah tepat di tengah kotak',
+                    style: TextStyle(fontSize: 12, color: textGrey)),
+                Text('• Lepas masker atau penutup wajah',
+                    style: TextStyle(fontSize: 12, color: textGrey)),
+                Text('• Tatap langsung ke kamera',
+                    style: TextStyle(fontSize: 12, color: textGrey)),
+              ]),
         ),
         const SizedBox(height: 14),
 
@@ -1661,8 +1641,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                 : () {
                     _hentikanKamera();
                     setState(() {
-                      _step         = 'idle';
-                      _faceStatus   = 'menunggu';
+                      _step = 'idle';
+                      _faceStatus = 'menunggu';
                       _faceVerified = false;
                     });
                   },
@@ -1704,8 +1684,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                     blurRadius: 8,
                     offset: const Offset(0, 2))
               ]),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Container(
                   padding: const EdgeInsets.all(10),
@@ -1715,18 +1695,20 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                   child: const Icon(Icons.edit_note,
                       color: warningOrange, size: 22)),
               const SizedBox(width: 12),
-              const Expanded(child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Catatan Kegiatan Hari Ini',
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: textDark)),
-                SizedBox(height: 3),
-                Text(
-                    'Ditampilkan di kolom Ringkasan Aktivitas pada monitoring admin',
-                    style: TextStyle(fontSize: 11, color: textGrey)),
-              ])),
+              const Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text('Catatan Kegiatan Hari Ini',
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: textDark)),
+                    SizedBox(height: 3),
+                    Text(
+                        'Ditampilkan di kolom Ringkasan Aktivitas pada monitoring admin',
+                        style: TextStyle(fontSize: 11, color: textGrey)),
+                  ])),
             ]),
             const SizedBox(height: 14),
 
@@ -1737,13 +1719,12 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               decoration: BoxDecoration(
                   color: successGreen.withOpacity(0.07),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                      color: successGreen.withOpacity(0.3))),
+                  border: Border.all(color: successGreen.withOpacity(0.3))),
               child: Row(children: [
-                const Icon(Icons.check_circle,
-                    color: successGreen, size: 16),
+                const Icon(Icons.check_circle, color: successGreen, size: 16),
                 const SizedBox(width: 8),
-                const Expanded(child: Text(
+                const Expanded(
+                    child: Text(
                   'Lokasi & wajah telah terverifikasi. '
                   'Lengkapi catatan lalu tekan Simpan.',
                   style: TextStyle(fontSize: 12, color: successGreen),
@@ -1768,14 +1749,12 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               maxLines: 5,
               maxLength: 500,
               textInputAction: TextInputAction.newline,
-              style: const TextStyle(
-                  fontSize: 14, color: textDark, height: 1.5),
+              style:
+                  const TextStyle(fontSize: 14, color: textDark, height: 1.5),
               decoration: InputDecoration(
-                hintText:
-                    'Contoh: Mengerjakan desain UI halaman dashboard, '
+                hintText: 'Contoh: Mengerjakan desain UI halaman dashboard, '
                     'review code bersama tim, meeting progress sprint...',
-                hintStyle:
-                    const TextStyle(fontSize: 12, color: textGrey),
+                hintStyle: const TextStyle(fontSize: 12, color: textGrey),
                 filled: true,
                 fillColor: bgGrey,
                 contentPadding: const EdgeInsets.all(14),
@@ -1787,21 +1766,19 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                     borderSide: const BorderSide(color: borderColor)),
                 focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                        color: warningOrange, width: 1.5)),
+                    borderSide:
+                        const BorderSide(color: warningOrange, width: 1.5)),
               ),
               onChanged: (_) => setState(() {}),
             ),
           ]),
         ),
-
         const SizedBox(height: 16),
-
         SizedBox(
-          width: double.infinity, height: 52,
+          width: double.infinity,
+          height: 52,
           child: ElevatedButton(
-            onPressed:
-                (_isProcessing || !cukup) ? null : _prosesAbsen,
+            onPressed: (_isProcessing || !cukup) ? null : _prosesAbsen,
             style: ElevatedButton.styleFrom(
                 backgroundColor: warningOrange,
                 disabledBackgroundColor: borderColor,
@@ -1810,24 +1787,24 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                 elevation: 0),
             child: _isProcessing
                 ? const SizedBox(
-                    width: 22, height: 22,
+                    width: 22,
+                    height: 22,
                     child: CircularProgressIndicator(
                         color: Colors.white, strokeWidth: 2.5))
                 : const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.logout_rounded,
-                          size: 20, color: Colors.white),
-                      SizedBox(width: 8),
-                      Text('Simpan & Check Out',
-                          style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white)),
-                    ]),
+                        Icon(Icons.logout_rounded,
+                            size: 20, color: Colors.white),
+                        SizedBox(width: 8),
+                        Text('Simpan & Check Out',
+                            style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white)),
+                      ]),
           ),
         ),
-
         if (!cukup && _kegiatanController.text.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(
@@ -1835,7 +1812,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               '(${_kegiatanController.text.trim().length}/10)',
               style: const TextStyle(fontSize: 11, color: dangerRed)),
         ],
-
         const SizedBox(height: 10),
         SizedBox(
           width: double.infinity,
@@ -1845,7 +1821,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                 : () {
                     _kegiatanController.clear();
                     setState(() {
-                      _step         = 'idle';
+                      _step = 'idle';
                       _faceVerified = false;
                       _fotoCheckBase64 = null;
                     });
@@ -1862,8 +1838,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   // ── SELESAI VIEW ─────────────────────────────────────────────────────────────
   Widget _buildSelesaiView() {
-    final tipeLabel =
-        _tipeAbsen == 'check_in' ? 'Check In' : 'Check Out';
+    final tipeLabel = _tipeAbsen == 'check_in' ? 'Check In' : 'Check Out';
     final jam = _tipeAbsen == 'check_in' ? _waktuCheckIn : _waktuCheckOut;
 
     return Center(
@@ -1871,33 +1846,28 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         padding: const EdgeInsets.all(32),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Container(
-            width: 130, height: 130,
+            width: 130,
+            height: 130,
             decoration: BoxDecoration(
                 color: successGreen.withOpacity(0.1),
                 shape: BoxShape.circle,
                 border: Border.all(color: successGreen, width: 3)),
-            child: const Icon(Icons.check,
-                color: successGreen, size: 60),
+            child: const Icon(Icons.check, color: successGreen, size: 60),
           ),
           const SizedBox(height: 24),
           Text('$tipeLabel Berhasil!',
               style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: textDark)),
+                  fontSize: 22, fontWeight: FontWeight.w800, color: textDark)),
           const SizedBox(height: 8),
           Text('Tercatat pukul $jam WIB',
-              style:
-                  const TextStyle(fontSize: 16, color: textGrey)),
+              style: const TextStyle(fontSize: 16, color: textGrey)),
           if (_lokasiTerdekat != null) ...[
             const SizedBox(height: 4),
             Text('Lokasi: ${_lokasiTerdekat!.nama}',
-                style:
-                    const TextStyle(fontSize: 13, color: textGrey)),
+                style: const TextStyle(fontSize: 13, color: textGrey)),
           ],
           const SizedBox(height: 32),
-          const CircularProgressIndicator(
-              color: successGreen, strokeWidth: 2),
+          const CircularProgressIndicator(color: successGreen, strokeWidth: 2),
           const SizedBox(height: 8),
           const Text('Kembali ke halaman utama...',
               style: TextStyle(fontSize: 12, color: textGrey)),
