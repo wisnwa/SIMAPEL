@@ -60,78 +60,87 @@
       return faceapi.euclideanDistance(new Float32Array(desc1), new Float32Array(desc2));
     };
 
-    window.fixIOSCameraPreview = function() {
-    // Menggunakan setTimeout untuk memastikan elemen video sudah dirender oleh Flutter ke DOM
-    setTimeout(function() {
-      var videoElements = document.getElementsByTagName('video');
-      for (var i = 0; i < videoElements.length; i++) {
-        // Atribut wajib untuk iOS WebKit agar video/kamera bisa auto-play dan tidak fullscreen
-        videoElements[i].setAttribute('playsinline', 'true');
-        videoElements[i].setAttribute('webkit-playsinline', 'true');
-        videoElements[i].setAttribute('muted', 'true'); // Seringkali iOS meminta video di-mute agar bisa autoplay
-      }
-    }, 500); // Jeda 500ms, bisa disesuaikan jika preview masih sering blank
-  };
+    // ────────────────────────────────────────────────────────────
+    // IOS KAMERA FIX (Otomatis via MutationObserver & Fallback)
+    // ────────────────────────────────────────────────────────────
+    function _applyVideoFix(video) {
+      video.setAttribute('playsinline', 'true');
+      video.setAttribute('webkit-playsinline', 'true');
+      video.setAttribute('muted', 'true');
+      video.playsInline = true;
+      video.muted = true;
+      video.defaultMuted = true;
+      video.autoplay = true;
 
-    // --- SCRIPT PERBAIKAN KAMERA IOS (AUTO-RUN & SHADOW DOM PIERCING) ---
-    setInterval(function () {
-      let videos = [];
-      
-      // 1. Tembus Shadow DOM milik Flutter CanvasKit
-      let platformViews = document.querySelectorAll('flt-platform-view');
-      platformViews.forEach(function(pv) {
-         if (pv.shadowRoot) {
-             let shadowVids = pv.shadowRoot.querySelectorAll('video');
-             shadowVids.forEach(v => videos.push(v));
-         }
+      Object.assign(video.style, {
+        display: 'block', opacity: '1', visibility: 'visible',
+        objectFit: 'cover', width: '100%', height: '100%',
+        transform: 'translateZ(0)', pointerEvents: 'none',
+        overflow: 'visible',
       });
-      
-      // 2. Cari di Light DOM (untuk berjaga-jaga)
-      document.querySelectorAll('video').forEach(v => videos.push(v));
 
-      // 3. Terapkan paksaan CSS & Atribut ke semua video yang ditemukan
-      videos.forEach(function (v) {
-        // Jika sudah diperbaiki, lewati agar video tidak patah-patah
-        if (v.getAttribute('data-ios-fixed') === 'true') return;
+      const pv = video.closest('flt-platform-view');
+      if (pv) {
+        Object.assign(pv.style, {
+          display: 'block', width: '100%', height: '100%',
+          opacity: '1', visibility: 'visible', overflow: 'visible',
+          clipPath: 'none', webkitClipPath: 'none',
+        });
+      }
 
-        v.setAttribute('playsinline', 'true');
-        v.setAttribute('webkit-playsinline', 'true');
-        v.playsInline = true;
-        v.muted = true;
-        v.defaultMuted = true;
-        v.autoplay = true;
+      if (video.paused) {
+        video.play().catch(() => {});
+      }
+    }
 
-        v.style.cssText += 
-          'display: block !important; ' +
-          'opacity: 1 !important; ' +
-          'visibility: visible !important; ' +
-          'object-fit: cover !important; ' +
-          'width: 100% !important; ' +
-          'height: 100% !important; ' +
-          'transform: translateZ(0) !important; ' +
-          'pointer-events: none !important;'; 
-        
-        let parent = v.closest('flt-platform-view');
-        if (parent) {
-           parent.style.cssText += 
-             'display: block !important; ' +
-             'width: 100% !important; ' +
-             'height: 100% !important; ' +
-             'opacity: 1 !important; ' +
-             'visibility: visible !important;';
-        }
+    function _observeRoot(root) {
+      root.querySelectorAll('video').forEach(_applyVideoFix);
 
-        if (v.paused) {
-          let playPromise = v.play();
-          if (playPromise !== undefined) {
-            playPromise.catch(e => console.log("Bypass play:", e));
+      const obs = new MutationObserver((mutations) => {
+        for (const mut of mutations) {
+          for (const node of mut.addedNodes) {
+            if (!node || node.nodeType !== 1) continue;
+            if (node.tagName === 'VIDEO') _applyVideoFix(node);
+            node.querySelectorAll && node.querySelectorAll('video').forEach(_applyVideoFix);
+            if (node.shadowRoot) _observeRoot(node.shadowRoot);
+          }
+          if (mut.target && mut.target.tagName === 'VIDEO') {
+            _applyVideoFix(mut.target);
           }
         }
-        
-        // Tandai video agar tidak diproses berulang kali
-        v.setAttribute('data-ios-fixed', 'true');
       });
-    }, 1000); // Berjalan otomatis di latar belakang setiap 1 detik
+
+      obs.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden', 'src'] });
+
+      root.querySelectorAll('*').forEach((el) => {
+        if (el.shadowRoot) _observeRoot(el.shadowRoot);
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => _observeRoot(document));
+    } else {
+      _observeRoot(document);
+    }
+
+    setInterval(() => {
+      document.querySelectorAll('video').forEach(_applyVideoFix);
+      document.querySelectorAll('flt-platform-view').forEach((pv) => {
+        if (pv.shadowRoot) {
+          pv.shadowRoot.querySelectorAll('video').forEach(_applyVideoFix);
+          _observeRoot(pv.shadowRoot);
+        }
+      });
+    }, 2000);
+
+    window.fixIOSCameraPreview = function () {
+      setTimeout(() => {
+        document.querySelectorAll('video').forEach(_applyVideoFix);
+        document.querySelectorAll('flt-platform-view').forEach((pv) => {
+          if (pv.shadowRoot) pv.shadowRoot.querySelectorAll('video').forEach(_applyVideoFix);
+        });
+      }, 300);
+    };
   </script>
 </head>
 <body>

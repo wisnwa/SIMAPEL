@@ -1504,16 +1504,14 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               borderRadius: BorderRadius.circular(16)),
           child: Column(children: [
             Stack(alignment: Alignment.center, children: [
+              
+              // --- MULAI PENGECEKAN PLATFORM (WEB VS NATIVE) ---
               (kIsWeb
-                  ? Container(
+                  ? SizedBox( 
+                      // 1. JIKA DI WEB: Pakai SizedBox TANPA efek clip sama sekali
                       width: double.infinity, height: 300,
-                      decoration: const BoxDecoration(color: Colors.transparent),
-                      clipBehavior: Clip.none, // TAMBAHKAN INI
                       child: _camReady && _camCtrl != null
-                          ? SizedBox( // TAMBAHKAN SIZEDBOX INI
-                              width: double.infinity, height: 300,
-                              child: CameraPreview(_camCtrl!)
-                            )
+                          ? CameraPreview(_camCtrl!)
                           : Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -1531,7 +1529,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                               ]),
                     )
                   : ClipRRect(
-                      // borderRadius: BorderRadius.circular(12),
+                      // 2. JIKA DI MOBILE NATIVE: Pakai ClipRRect karena aman
+                      // borderRadius: BorderRadius.circular(12), // (Bisa di-uncomment jika ingin melengkung di mobile)
                       child: Container(
                         width: double.infinity,
                         height: 300,
@@ -1556,6 +1555,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                                 ]),
                       ),
                     )),
+              // --- SELESAI PENGECEKAN PLATFORM ---
+
               if (_camReady)
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 300),

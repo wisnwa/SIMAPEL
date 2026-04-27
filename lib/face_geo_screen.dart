@@ -574,15 +574,17 @@ class _FaceGeoScreenState extends State<FaceGeoScreen> with SingleTickerProvider
                 children: [
                   Container(
                     width: double.infinity, height: 280,
+                    // Hilangkan semua borderRadius dan clipping di Web
                     decoration: BoxDecoration(
                       color: kIsWeb ? Colors.transparent : Colors.black, 
-                      borderRadius: kIsWeb ? null : BorderRadius.circular(8)
                     ),
-                    clipBehavior: Clip.none, // TAMBAHKAN INI
                     child: _isCameraInitialized && _isPreviewActive
                         ? (kIsWeb
-                            // TAMBAHKAN SIZEDBOX INI
-                            ? SizedBox(width: double.infinity, height: 280, child: CameraPreview(_cameraController!)) 
+                            ? SizedBox(
+                                width: double.infinity, 
+                                height: 280, 
+                                child: CameraPreview(_cameraController!)
+                              ) 
                             : ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
                                 child: CameraPreview(_cameraController!),

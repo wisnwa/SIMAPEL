@@ -252,18 +252,21 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
                     ),
                   ),
           ),
-          // Bingkai Panduan Wajah
-          Container(
-            width: 280,
-            height: 350,
-            decoration: BoxDecoration(
-              color: kIsWeb ? Colors.transparent : Colors.black, 
-              borderRadius: kIsWeb ? null : BorderRadius.circular(20),
-              border: kIsWeb ? null : Border.all(color: const Color(0xFF0066B3), width: 3),
-              boxShadow: kIsWeb ? null : [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, spreadRadius: 5)],
+          // Bingkai Panduan Wajah (Fix Rekursi)
+          IgnorePointer(
+            child: Container(
+              width: 280,
+              height: 350,
+              decoration: BoxDecoration(
+                color: Colors.transparent, // Wajib transparan agar kamera terlihat
+                borderRadius: kIsWeb ? null : BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFF0066B3), width: 3),
+                boxShadow: kIsWeb ? null : [
+                  BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, spreadRadius: 5)
+                ],
+              ),
+              clipBehavior: Clip.none,
             ),
-            clipBehavior: Clip.none, // TAMBAHKAN INI Wajib di web
-            child: _buildCameraOrPreview(),
           ),
           Positioned(
             bottom: 20,
