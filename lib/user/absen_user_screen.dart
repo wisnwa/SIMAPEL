@@ -486,9 +486,15 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           front, ResolutionPreset.low, enableAudio: false);
       await _camCtrl!.initialize();
       if (!mounted) return;
+      
       setState(() => _camReady = true);
-      if (kIsWeb) fixIOSCameraPreviewJS();
-      setState(() => _camReady = true);
+      
+      // FIX: Beri jeda agar Flutter selesai menggambar CameraPreview ke Web Canvas
+      if (kIsWeb) {
+        Future.delayed(const Duration(milliseconds: 500), () {
+          fixIOSCameraPreviewJS();
+        });
+      }
 
       _faceScanTimer = Timer.periodic(
         const Duration(milliseconds: 1500),

@@ -69,7 +69,7 @@
     // IOS KAMERA FIX: CSS OBJECT-FIT
     // ────────────────────────────────────────────────────────────
     function _applyVideoFix(video) {
-      if(video.hasAttribute('playsinline')) return; // Mencegah loop
+      if(video.hasAttribute('data-ios-fixed')) return;
 
       video.setAttribute('playsinline', 'true');
       video.setAttribute('webkit-playsinline', 'true');
@@ -78,10 +78,16 @@
       video.defaultMuted = true;
       video.playsInline = true;
 
-      // KUNCI: Biarkan browser CSS yang menyesuaikan aspect ratio (bukan Flutter)
       video.style.objectFit = 'cover';
       video.style.width = '100%';
       video.style.height = '100%';
+
+      // FIX 2: Paksa play video saat metadata sudah siap
+      video.onloadedmetadata = () => {
+        video.play().catch(() => {});
+      };
+      
+      video.setAttribute('data-ios-fixed', 'true');
     }
 
     function _observeRoot(root) {
@@ -109,10 +115,29 @@
       _observeRoot(document);
     }
 
+    // FIX 3: Retry fix berkali-kali untuk memastikan elemen video yang terlambat muncul tetap tertangkap
     window.fixIOSCameraPreview = function () {
-      setTimeout(() => {
-        document.querySelectorAll('video').forEach(_applyVideoFix);
-      }, 500);
+      let tries = 0;
+      const interval = setInterval(() => {
+        // Cari di DOM utama
+        document.querySelectorAll('video').forEach(v => {
+          _applyVideoFix(v);
+          v.play().catch(()=>{}); // Paksa play
+        });
+
+        // Cari di dalam shadow DOM Flutter (Sangat penting untuk Flutter Web CanvasKit)
+        const flutterView = document.querySelector('flutter-view');
+        if (flutterView && flutterView.shadowRoot) {
+          flutterView.shadowRoot.querySelectorAll('video').forEach(v => {
+            _applyVideoFix(v);
+            v.play().catch(()=>{}); // Paksa play
+          });
+        }
+
+        tries++;
+        // Berhenti mengecek setelah sekitar 4.5 detik (15 x 300ms)
+        if (tries > 15) clearInterval(interval);
+      }, 300);
     };
   </script>
 </head>

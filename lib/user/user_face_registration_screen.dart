@@ -62,11 +62,13 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
         _isCameraDenied = false;
       });
 
-      if (kIsWeb) fixIOSCameraPreviewJS();
-      setState(() {
-        _isCameraInitialized = true;
-        _isCameraDenied = false;
-      });
+      // FIX: Beri jeda agar Flutter selesai menggambar CameraPreview ke Web Canvas
+      if (kIsWeb) {
+        Future.delayed(const Duration(milliseconds: 500), () {
+          fixIOSCameraPreviewJS();
+        });
+      }
+
     } catch (e) {
       setState(() => _isCameraDenied = true);
       debugPrint("Error Inisialisasi Kamera: $e");

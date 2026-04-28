@@ -295,10 +295,15 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
           enableAudio: false);
       await _cameraController!.initialize();
       if (!mounted) return;
+      
       setState(() => _isCameraInitialized = true);
-      if (kIsWeb) fixIOSCameraPreviewJS();
-      setState(() => _isCameraInitialized = true);
-
+      
+      // FIX: Beri jeda agar Flutter selesai menggambar CameraPreview ke Web Canvas
+      if (kIsWeb) {
+        Future.delayed(const Duration(milliseconds: 500), () {
+          fixIOSCameraPreviewJS();
+        });
+      }
       _faceScanTimer =
           Timer.periodic(const Duration(milliseconds: 1500), (timer) {
         if (_faceIdEnabled &&
