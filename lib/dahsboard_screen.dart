@@ -721,6 +721,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final days = _weekDays(DateTime.now());
 
     if (_isMobile) {
+      // layout mobile tetap sama (aman)
       return Container(
         decoration: _cardDecoration(),
         child: Column(
@@ -729,6 +730,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
 
+    // LAYOUT DESKTOP - DIHAPUS IntrinsicHeight
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: _cardDecoration(),
@@ -737,50 +739,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           // Header hari
           Row(
-            children: days.map((d) {
-              return Expanded(child: _buildDayHeader(d));
-            }).toList(),
+            children:
+                days.map((d) => Expanded(child: _buildDayHeader(d))).toList(),
           ),
           const SizedBox(height: 12),
           const Divider(height: 1, color: borderColor),
           const SizedBox(height: 12),
-          // Isi agenda
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: days.asMap().entries.map((entry) {
-                final i = entry.key;
-                final d = entry.value;
-                final items = _agendaForDay(d);
-                final isLast = i == days.length - 1;
-                return Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        right: isLast
-                            ? BorderSide.none
-                            : const BorderSide(color: borderColor, width: 1),
-                      ),
-                    ),
-                    child: Column(
-                      children: items.isEmpty
-                          ? [
-                              const Padding(
-                                padding: EdgeInsets.all(8),
-                                child: Text('-',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                        color: textGrey, fontSize: 12)),
-                              )
-                            ]
-                          : items
-                              .map((item) => _buildAgendaChip(item))
-                              .toList(),
+          // Baris agenda (tanpa IntrinsicHeight)
+          Row(
+            crossAxisAlignment:
+                CrossAxisAlignment.start, // penting: tidak stretch
+            children: days.asMap().entries.map((entry) {
+              final i = entry.key;
+              final d = entry.value;
+              final items = _agendaForDay(d);
+              final isLast = i == days.length - 1;
+              return Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      right: isLast
+                          ? BorderSide.none
+                          : const BorderSide(color: borderColor, width: 1),
                     ),
                   ),
-                );
-              }).toList(),
-            ),
+                  child: Column(
+                    children: items.isEmpty
+                        ? [
+                            const Padding(
+                              padding: EdgeInsets.all(8),
+                              child: Text('-',
+                                  textAlign: TextAlign.center,
+                                  style:
+                                      TextStyle(color: textGrey, fontSize: 12)),
+                            )
+                          ]
+                        : items.map((item) => _buildAgendaChip(item)).toList(),
+                  ),
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),

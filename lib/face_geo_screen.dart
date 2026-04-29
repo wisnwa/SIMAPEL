@@ -1115,6 +1115,127 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
         ),
       );
     }
+
+    // Tampilan untuk Mobile (Card List)
+    if (_isMobile) {
+      return Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: borderColor),
+        ),
+        child: ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: _daftarLokasi.length,
+          itemBuilder: (context, index) {
+            final lokasi = _daftarLokasi[index];
+            return Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                border: index == _daftarLokasi.length - 1
+                    ? null
+                    : const Border(bottom: BorderSide(color: borderColor)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${index + 1}. ${lokasi.nama}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: textDark,
+                          ),
+                        ),
+                      ),
+                      Switch(
+                        value: lokasi.aktif,
+                        activeColor: green,
+                        onChanged: (val) {
+                          setState(() => lokasi.aktif = val);
+                          _saveLokasiToFirebase();
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on, size: 14, color: textGrey),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          '${lokasi.lat}, ${lokasi.lng}',
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12,
+                            color: textDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(Icons.radar, size: 14, color: primaryBlue),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Radius: ${lokasi.radius} meter',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                          color: primaryBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => _showEditLokasiDialog(lokasi),
+                        icon: const Icon(Icons.edit,
+                            size: 18, color: Colors.blue),
+                        label: const Text('Edit',
+                            style: TextStyle(color: Colors.blue)),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton.icon(
+                        onPressed: () {
+                          setState(() => _daftarLokasi.remove(lokasi));
+                          _saveLokasiToFirebase();
+                        },
+                        icon: const Icon(Icons.delete,
+                            size: 18, color: Colors.red),
+                        label: const Text('Hapus',
+                            style: TextStyle(color: Colors.red)),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    // Tampilan untuk Desktop (DataTable dengan horizontal scroll)
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
