@@ -372,32 +372,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final padding = _isMobile ? 16.0 : 30.0;
 
-    return ListView(
-      padding: EdgeInsets.all(padding),
-      children: [
-        // ── SECTION: PRESENSI ──
-        _buildSectionTitle('PRESENSI'),
-        const SizedBox(height: 16),
-        _buildPresensiCard(),
+    // Menambahkan SafeArea untuk mencegah overflow pada perangkat dengan notifikasi/bawah layar
+    return SafeArea(
+      child: ListView(
+        padding: EdgeInsets.all(padding),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          // ── SECTION: PRESENSI ──
+          _buildSectionTitle('PRESENSI'),
+          const SizedBox(height: 16),
+          _buildPresensiCard(),
 
-        const SizedBox(height: 32),
+          const SizedBox(height: 32),
 
-        // ── SECTION: AGENDA SEMINGGU ──
-        _buildSectionTitle('AGENDA SEMINGGU'),
-        const SizedBox(height: 16),
-        _isLoadingAgenda ? _buildLoadingCard() : _buildAgendaSection(),
+          // ── SECTION: AGENDA SEMINGGU ──
+          _buildSectionTitle('AGENDA SEMINGGU'),
+          const SizedBox(height: 16),
+          _isLoadingAgenda ? _buildLoadingCard() : _buildAgendaSection(),
 
-        const SizedBox(height: 32),
+          const SizedBox(height: 32),
 
-        // ── SECTION: PESERTA MAGANG ──
-        _buildSectionTitle('PESERTA MAGANG'),
-        const SizedBox(height: 16),
-        _isLoadingPeserta
-            ? _buildLoadingCard(height: 180)
-            : _buildPesertaSection(),
+          // ── SECTION: PESERTA MAGANG ──
+          _buildSectionTitle('PESERTA MAGANG'),
+          const SizedBox(height: 16),
+          _isLoadingPeserta
+              ? _buildLoadingCard(height: 180)
+              : _buildPesertaSection(),
 
-        const SizedBox(height: 40),
-      ],
+          const SizedBox(height: 40),
+        ],
+      ),
     );
   }
 
@@ -450,7 +454,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const Spacer(flex: 1),
                   ],
                 ),
-
           const SizedBox(height: 24),
 
           // Status cards
@@ -462,28 +465,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 )
               : _isMobile
-                  ? GridView.count(
-                      crossAxisCount: 2,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 1.6,
+                  ? Column(
                       children: [
-                        _buildStatusCard('ALFA', _alfa, const Color(0xFFF4B400),
-                            () => _showStatusDetail('alfa')),
-                        _buildStatusCard('IZIN', _izin, const Color(0xFF4285F4),
-                            () => _showStatusDetail('izin')),
-                        _buildStatusCard(
-                            'SAKIT',
-                            _sakit,
-                            const Color(0xFFDB4437),
-                            () => _showStatusDetail('sakit')),
-                        _buildStatusCard(
-                            'HADIR',
-                            _hadir,
-                            const Color(0xFF0F9D58),
-                            () => _showStatusDetail('hadir')),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildStatusCard(
+                                  'ALFA',
+                                  _alfa,
+                                  const Color(0xFFF4B400),
+                                  () => _showStatusDetail('alfa')),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildStatusCard(
+                                  'IZIN',
+                                  _izin,
+                                  const Color(0xFF4285F4),
+                                  () => _showStatusDetail('izin')),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildStatusCard(
+                                  'SAKIT',
+                                  _sakit,
+                                  const Color(0xFFDB4437),
+                                  () => _showStatusDetail('sakit')),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildStatusCard(
+                                  'HADIR',
+                                  _hadir,
+                                  const Color(0xFF0F9D58),
+                                  () => _showStatusDetail('hadir')),
+                            ),
+                          ],
+                        ),
                       ],
                     )
                   : Row(
@@ -516,9 +538,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildDatePicker() {
-    final formatted =
-        DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(_selectedDate);
-    // Fallback jika intl locale belum terdaftar
     final formattedFallback =
         '${_namaHari[_selectedDate.weekday - 1]}, ${_selectedDate.day} ${_namaBulan[_selectedDate.month - 1]} ${_selectedDate.year}';
 
@@ -630,7 +649,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(12),
@@ -655,7 +674,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Text('$count',
                 style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 28,
+                    fontSize: 26,
                     fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),
             Text('user',
@@ -730,7 +749,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
 
-    // LAYOUT DESKTOP - DIHAPUS IntrinsicHeight
+    // LAYOUT DESKTOP - DIPERBAIKI untuk mencegah overflow
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: _cardDecoration(),
@@ -745,40 +764,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 12),
           const Divider(height: 1, color: borderColor),
           const SizedBox(height: 12),
-          // Baris agenda (tanpa IntrinsicHeight)
-          Row(
-            crossAxisAlignment:
-                CrossAxisAlignment.start, // penting: tidak stretch
-            children: days.asMap().entries.map((entry) {
-              final i = entry.key;
-              final d = entry.value;
-              final items = _agendaForDay(d);
-              final isLast = i == days.length - 1;
-              return Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      right: isLast
-                          ? BorderSide.none
-                          : const BorderSide(color: borderColor, width: 1),
+          // Baris agenda dengan batasan tinggi maksimum
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 400),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.vertical,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: days.asMap().entries.map((entry) {
+                  final i = entry.key;
+                  final d = entry.value;
+                  final items = _agendaForDay(d);
+                  final isLast = i == days.length - 1;
+                  return Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        border: Border(
+                          right: isLast
+                              ? BorderSide.none
+                              : const BorderSide(color: borderColor, width: 1),
+                        ),
+                      ),
+                      child: Column(
+                        children: items.isEmpty
+                            ? [
+                                const Padding(
+                                  padding: EdgeInsets.all(8),
+                                  child: Text('-',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                          color: textGrey, fontSize: 12)),
+                                )
+                              ]
+                            : items
+                                .map((item) => _buildAgendaChip(item))
+                                .toList(),
+                      ),
                     ),
-                  ),
-                  child: Column(
-                    children: items.isEmpty
-                        ? [
-                            const Padding(
-                              padding: EdgeInsets.all(8),
-                              child: Text('-',
-                                  textAlign: TextAlign.center,
-                                  style:
-                                      TextStyle(color: textGrey, fontSize: 12)),
-                            )
-                          ]
-                        : items.map((item) => _buildAgendaChip(item)).toList(),
-                  ),
-                ),
-              );
-            }).toList(),
+                  );
+                }).toList(),
+              ),
+            ),
           ),
         ],
       ),

@@ -1,9 +1,11 @@
 // user_face_registration_screen.dart
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:image/image.dart' as img;
 import '../face_recognition_service.dart';
 
 class UserFaceRegistrationScreen extends StatefulWidget {
@@ -30,7 +32,6 @@ class _UserFaceRegistrationScreenState
   void initState() {
     super.initState();
     _initCamera();
-    // Inisialisasi service untuk mobile
     if (!kIsWeb) {
       FaceRecognitionService.initMobile();
     }
@@ -53,9 +54,10 @@ class _UserFaceRegistrationScreenState
       final frontCamera = cameras.firstWhere(
           (c) => c.lensDirection == CameraLensDirection.front,
           orElse: () => cameras.first);
-      _cameraController = CameraController(frontCamera, ResolutionPreset.medium,
-          enableAudio: false);
+      _cameraController = CameraController(frontCamera, ResolutionPreset.high,
+          enableAudio: false, imageFormatGroup: ImageFormatGroup.jpeg);
       await _cameraController!.initialize();
+      await _cameraController!.setFocusMode(FocusMode.auto);
       if (!mounted) return;
       setState(() {
         _isCameraInitialized = true;
@@ -67,6 +69,61 @@ class _UserFaceRegistrationScreenState
     }
   }
 
+  /// Preprocessing gambar yang aman dan kompatibel
+  Future<(String? base64Processed, List<double>? embedding)>
+      _processImageForFace(Uint8List originalBytes) async {
+    // Decode image
+    img.Image? original = img.decodeImage(originalBytes);
+    if (original == null) return (null, null);
+
+    // Auto-orientasi
+    original = img.bakeOrientation(original);
+
+    // === CROP area tengah persegi (1:1) dengan estimasi wajah di tengah atas ===
+    int size =
+        original.width < original.height ? original.width : original.height;
+    int left = (original.width - size) ~/ 2;
+    int top = ((original.height - size) ~/ 3).clamp(0, original.height - size);
+
+    // Pastikan tidak out of range
+    if (left < 0) left = 0;
+    if (top < 0) top = 0;
+    int cropWidth = size;
+    int cropHeight = size;
+    if (left + cropWidth > original.width) cropWidth = original.width - left;
+    if (top + cropHeight > original.height) cropHeight = original.height - top;
+
+    // Crop menggunakan posisi (x, y, width, height)
+    img.Image cropped = img.copyCrop(
+      original,
+      x: left,
+      y: top,
+      width: cropWidth,
+      height: cropHeight,
+    );
+
+    // Resize ke 160x160
+    img.Image resized = img.copyResize(cropped, width: 160, height: 160);
+
+    // === Enhance kontras dan brightness dengan fungsi yang pasti ada ===
+    // Fungsi contrast dan brightness menerima (Image, double)
+    img.Image enhanced = img.adjustColor(
+      resized,
+      contrast: 1.2,
+      brightness: 0.1,
+    );
+
+    // Encode ke JPG
+    Uint8List processedBytes =
+        Uint8List.fromList(img.encodeJpg(enhanced, quality: 90));
+    String base64Processed = base64Encode(processedBytes);
+
+    // Ekstrak embedding
+    final embedding =
+        await FaceRecognitionService.getFaceEmbedding(base64Processed);
+    return (base64Processed, embedding);
+  }
+
   Future<void> _captureAndValidateFace() async {
     if (_cameraController == null || !_cameraController!.value.isInitialized)
       return;
@@ -74,28 +131,26 @@ class _UserFaceRegistrationScreenState
     try {
       final XFile picture = await _cameraController!.takePicture();
       final bytes = await picture.readAsBytes();
-      final String base64Str = base64Encode(bytes);
 
-      // Dapatkan embedding via service (bisa web atau mobile)
-      final embedding =
-          await FaceRecognitionService.getFaceEmbedding(base64Str);
-      if (embedding == null) {
+      final (processedBase64, embedding) = await _processImageForFace(bytes);
+
+      if (embedding == null || processedBase64 == null) {
         setState(() => _isProcessing = false);
         _showSnack(
-            "Wajah tidak terdeteksi! Pastikan wajah jelas dan pencahayaan cukup.",
+            "Wajah tidak terdeteksi! Pastikan wajah jelas, cahaya cukup, dan tepat di tengah.",
             Colors.orange);
         return;
       }
 
       setState(() {
-        _capturedImageBase64 = base64Str;
+        _capturedImageBase64 = processedBase64;
         _capturedFaceEmbedding = embedding;
         _isProcessing = false;
       });
       _showSnack("Wajah berhasil dideteksi!", Colors.green);
     } catch (e) {
       setState(() => _isProcessing = false);
-      _showSnack("Gagal memproses gambar.", Colors.red);
+      _showSnack("Error: $e", Colors.red);
     }
   }
 
@@ -241,3 +296,4 @@ class _UserFaceRegistrationScreenState
     );
   }
 }
+

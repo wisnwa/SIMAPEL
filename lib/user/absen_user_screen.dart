@@ -1473,7 +1473,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         ]),
         const SizedBox(height: 16),
 
-        // Kamera
+        // Container kamera (tanpa tinggi tetap)
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(12),
@@ -1481,101 +1481,59 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               color: const Color(0xFF1E2B3C),
               borderRadius: BorderRadius.circular(16)),
           child: Column(children: [
-            Stack(alignment: Alignment.center, children: [
-              // --- MULAI PENGECEKAN PLATFORM (WEB VS NATIVE) ---
-              (kIsWeb
-                  ? SizedBox(
-                      // 1. JIKA DI WEB: Pakai SizedBox TANPA efek clip sama sekali
-                      width: double.infinity, height: 300,
-                      child: _camReady && _camCtrl != null
-                          ? CameraPreview(_camCtrl!)
-                          : Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                  Icon(Icons.camera_front,
-                                      size: 52,
-                                      color: Colors.grey.withOpacity(0.3)),
-                                  const SizedBox(height: 10),
-                                  const CircularProgressIndicator(
-                                      color: Colors.grey, strokeWidth: 2),
-                                  const SizedBox(height: 8),
-                                  Text('Memuat kamera...',
-                                      style: TextStyle(
-                                          color: Colors.grey.withOpacity(0.4),
-                                          fontSize: 12)),
-                                ]),
-                    )
-                  : ClipRRect(
-                      // 2. JIKA DI MOBILE NATIVE: Pakai ClipRRect karena aman
-                      // borderRadius: BorderRadius.circular(12), // (Bisa di-uncomment jika ingin melengkung di mobile)
-                      child: Container(
-                        width: double.infinity,
-                        height: 300,
-                        color: Colors.black,
-                        child: _camReady && _camCtrl != null
-                            ? CameraPreview(_camCtrl!)
-                            : Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                    Icon(Icons.camera_front,
-                                        size: 52,
-                                        color: Colors.white.withOpacity(0.3)),
-                                    const SizedBox(height: 10),
-                                    const CircularProgressIndicator(
-                                        color: Colors.white54, strokeWidth: 2),
-                                    const SizedBox(height: 8),
-                                    Text('Memuat kamera...',
-                                        style: TextStyle(
-                                            color:
-                                                Colors.white.withOpacity(0.4),
-                                            fontSize: 12)),
-                                  ]),
-                      ),
-                    )),
-              // --- SELESAI PENGECEKAN PLATFORM ---
+            Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                // Camera preview dengan rasio aspek dinamis (tidak gepeng)
+                _buildCameraPreview(),
 
-              if (_camReady)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  width: 160,
-                  height: 200,
-                  decoration: BoxDecoration(
-                      border: Border.all(color: borderFace, width: 3),
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-              if (_camReady)
-                Positioned(
-                  bottom: 12,
-                  child: AnimatedContainer(
+                // Overlay border
+                if (_camReady)
+                  AnimatedContainer(
                     duration: const Duration(milliseconds: 300),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    width: 160,
+                    height: 200,
                     decoration: BoxDecoration(
-                        color: Colors.black87,
-                        borderRadius: BorderRadius.circular(20)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (_faceStatus == 'scanning')
-                        const SizedBox(
-                            width: 10,
-                            height: 10,
-                            child: CircularProgressIndicator(
-                                color: Colors.white, strokeWidth: 1.5))
-                      else
-                        Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                                color: borderFace, shape: BoxShape.circle)),
-                      const SizedBox(width: 6),
-                      Text(faceLabel,
-                          style: TextStyle(
-                              color: borderFace,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600)),
-                    ]),
+                        border: Border.all(color: borderFace, width: 3),
+                        borderRadius: BorderRadius.circular(12)),
                   ),
-                ),
-            ]),
+
+                // Label status
+                if (_camReady)
+                  Positioned(
+                    bottom: 12,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 7),
+                      decoration: BoxDecoration(
+                          color: Colors.black87,
+                          borderRadius: BorderRadius.circular(20)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (_faceStatus == 'scanning')
+                          const SizedBox(
+                              width: 10,
+                              height: 10,
+                              child: CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 1.5))
+                        else
+                          Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                  color: borderFace, shape: BoxShape.circle)),
+                        const SizedBox(width: 6),
+                        Text(faceLabel,
+                            style: TextStyle(
+                                color: borderFace,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600)),
+                      ]),
+                    ),
+                  ),
+              ],
+            ),
             if (_isProcessing) ...[
               const SizedBox(height: 12),
               Container(
@@ -1659,6 +1617,29 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         ),
         const SizedBox(height: 24),
       ]),
+    );
+  }
+
+  Widget _buildCameraPreview() {
+    if (!_camReady || _camCtrl == null) {
+      // Placeholder saat kamera belum siap
+      return Container(
+        width: double.infinity,
+        height: 350,
+        color: Colors.black,
+        child: const Center(
+          child: CircularProgressIndicator(color: Colors.grey),
+        ),
+      );
+    }
+
+    // Tiru logika dari UserFaceRegistrationScreen:
+    // Container dengan ukuran tetap, langsung berisi CameraPreview
+    return Container(
+      width: double.infinity,
+      height: 350,
+      color: Colors.black,
+      child: CameraPreview(_camCtrl!),
     );
   }
 

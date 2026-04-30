@@ -313,9 +313,10 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
 
   // ─────────────────────────── TOP BAR ────────────────────────────
   Widget _buildTopBar({required bool isMobile}) {
+    final horizontalPadding = isMobile ? 12.0 : 16.0;
     return Container(
       height: 70,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       color: Colors.white,
       child: Row(
         children: [
@@ -330,11 +331,16 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
             },
           ),
           const SizedBox(width: 8),
-          Image.asset('assets/gambar/gambar_1.png',
-              height: 35, fit: BoxFit.contain),
+          Flexible(
+            child: Image.asset(
+              'assets/gambar/gambar_1.png',
+              height: 35,
+              fit: BoxFit.contain,
+            ),
+          ),
           const Spacer(),
           _buildNotificationBadge(),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12), // dikurangi dari 16
           _buildProfileArea(isMobile: isMobile),
         ],
       ),
@@ -343,14 +349,12 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
 
   // UPDATED: Sekarang mendukung Foto Base64
   Widget _buildProfileArea({required bool isMobile}) {
-    // Tambahkan logika aman dengan try-catch di sini
     MemoryImage? profileImage;
     bool hasValidImage = false;
 
     if (adminData != null &&
         adminData!['photoBase64'] != null &&
         adminData!['photoBase64'].toString().length > 10) {
-      // Cek panjang string untuk menghindari "-"
       try {
         profileImage = MemoryImage(base64Decode(adminData!['photoBase64']));
         hasValidImage = true;
@@ -363,15 +367,14 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
       onTap: () => navigateTo('Profile'),
       borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             CircleAvatar(
               radius: 18,
               backgroundColor: const Color(0xFF0066B3),
-              // Render foto jika valid
               backgroundImage: profileImage,
-              // Render inisial teks jika foto tidak valid
               child: !hasValidImage
                   ? Text(
                       adminData?['nama']?[0].toUpperCase() ?? "A",
@@ -380,7 +383,7 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
                   : null,
             ),
             if (!isMobile) ...[
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -396,9 +399,9 @@ class _AdminMainLayoutState extends State<AdminMainLayout>
                   ),
                 ],
               ),
+              const Icon(Icons.keyboard_arrow_down,
+                  color: Colors.grey, size: 18),
             ],
-            const SizedBox(width: 4),
-            const Icon(Icons.keyboard_arrow_down, color: Colors.grey),
           ],
         ),
       ),

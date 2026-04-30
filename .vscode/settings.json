@@ -1,3 +1,4 @@
 {
-    "cmake.sourceDirectory": "C:/Users/ASUS/simapel/linux"
+    "cmake.sourceDirectory": "C:/Users/ASUS/simapel/linux",
+    "java.configuration.updateBuildConfiguration": "interactive"
 }
