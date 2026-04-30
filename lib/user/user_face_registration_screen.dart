@@ -226,7 +226,7 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
           children: [
             CircularProgressIndicator(color: Colors.white),
             SizedBox(height: 16),
-            Text("Memproses Wajah...", style: TextStyle(color: Colors.white)),
+            Text("Memproses...", style: TextStyle(color: Colors.white)),
           ],
         ),
       );
@@ -299,11 +299,31 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           OutlinedButton.icon(
-            onPressed: () {
+            onPressed: () async {
+              // --- PERBAIKAN DI SINI ---
+              // Tampilkan loading saat kamera di-restart
               setState(() {
+                _isProcessing = true; 
                 _capturedImageBase64 = null;
                 _capturedFaceEmbedding = null;
               });
+
+              // Hapus dan bersihkan controller lama untuk membuang cache foto di Web
+              if (_cameraController != null) {
+                await _cameraController!.dispose();
+                _cameraController = null;
+              }
+
+              // Inisialisasi ulang kamera (ini juga akan memanggil fixIOSCameraPreviewJS lagi)
+              await _initCamera();
+
+              // Matikan loading
+              if (mounted) {
+                setState(() {
+                  _isProcessing = false;
+                });
+              }
+              // -------------------------
             },
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
