@@ -95,8 +95,18 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
 
       if (descriptorJS == null || descriptorJS.isUndefinedOrNull) {
         // Wajah tidak terdeteksi atau miring
-        setState(() => _isProcessing = false);
         _showSnack("Wajah tidak terdeteksi! Pastikan pencahayaan cukup dan wajah menghadap lurus ke kamera.", Colors.orange);
+        
+        // --- PERBAIKAN: Restart kamera agar tidak blank hitam saat gagal ---
+        if (_cameraController != null) {
+          await _cameraController!.dispose();
+          _cameraController = null;
+        }
+        await _initCamera();
+        
+        if (mounted) {
+          setState(() => _isProcessing = false);
+        }
         return;
       }
 
@@ -116,8 +126,18 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
       _showSnack("Wajah berhasil dideteksi!", Colors.green);
 
     } catch (e) {
-      setState(() => _isProcessing = false);
       _showSnack("Terjadi kesalahan saat memproses gambar.", Colors.red);
+      
+      // --- PERBAIKAN: Restart kamera juga jika terjadi error sistem ---
+      if (_cameraController != null) {
+        await _cameraController!.dispose();
+        _cameraController = null;
+      }
+      await _initCamera();
+      
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
     }
   }
 
@@ -300,7 +320,6 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
         children: [
           OutlinedButton.icon(
             onPressed: () async {
-              // --- PERBAIKAN DI SINI ---
               // Tampilkan loading saat kamera di-restart
               setState(() {
                 _isProcessing = true; 
@@ -314,7 +333,7 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
                 _cameraController = null;
               }
 
-              // Inisialisasi ulang kamera (ini juga akan memanggil fixIOSCameraPreviewJS lagi)
+              // Inisialisasi ulang kamera
               await _initCamera();
 
               // Matikan loading
@@ -323,7 +342,6 @@ class _UserFaceRegistrationScreenState extends State<UserFaceRegistrationScreen>
                   _isProcessing = false;
                 });
               }
-              // -------------------------
             },
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
