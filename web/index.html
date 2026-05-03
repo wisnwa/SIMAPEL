@@ -115,29 +115,66 @@
       _observeRoot(document);
     }
 
-    // FIX 3: Retry fix berkali-kali untuk memastikan elemen video yang terlambat muncul tetap tertangkap
+    // FIX 3: Retry fix berkali-kali untuk memastikan elemen video yang terlambat muncul
     window.fixIOSCameraPreview = function () {
       let tries = 0;
       const interval = setInterval(() => {
-        // Cari di DOM utama
         document.querySelectorAll('video').forEach(v => {
           _applyVideoFix(v);
-          v.play().catch(()=>{}); // Paksa play
+          v.play().catch(()=>{}); 
         });
-
-        // Cari di dalam shadow DOM Flutter (Sangat penting untuk Flutter Web CanvasKit)
         const flutterView = document.querySelector('flutter-view');
         if (flutterView && flutterView.shadowRoot) {
           flutterView.shadowRoot.querySelectorAll('video').forEach(v => {
             _applyVideoFix(v);
-            v.play().catch(()=>{}); // Paksa play
+            v.play().catch(()=>{});
           });
         }
-
         tries++;
-        // Berhenti mengecek setelah sekitar 4.5 detik (15 x 300ms)
         if (tries > 15) clearInterval(interval);
       }, 300);
+    };
+
+    // --- PERBAIKAN: SYNC POSISI DENGAN BINGKAI FLUTTER & MIRROR EFFECT ---
+    window.syncCameraPosition = function(x, y, width, height) {
+      let videos = [];
+      const flutterView = document.querySelector('flutter-view');
+      
+      // Deteksi letak video di dalam shadow DOM dan luar (DOM utama)
+      if (flutterView && flutterView.shadowRoot) {
+        flutterView.shadowRoot.querySelectorAll('video').forEach(v => videos.push(v));
+      } else {
+        document.querySelectorAll('video').forEach(v => videos.push(v));
+      }
+
+      videos.forEach(video => {
+        // KUNCI UTAMA: Biarkan video tetap di dalam struktur Flutter agar scrollnya 100% sinkron dengan frame parent-nya.
+        // Cukup paksa posisi absolute menutupi ruang (bingkai 280px) yang telah dilubangi.
+        video.style.position = 'absolute';
+        video.style.top = '0px';
+        video.style.left = '0px';
+        video.style.width = '100%';
+        video.style.height = '100%';
+        
+        // --- PERBAIKAN MIRROR: Membalik video secara horizontal agar tidak bingung (kanan-kiri) ---
+        video.style.transform = 'scaleX(-1)'; 
+        
+        video.style.objectFit = 'cover';
+        video.style.display = 'block';
+      });
+    };
+
+    window.hideCameraPreview = function() {
+      // Pastikan video benar-benar hilang saat dimatikan
+      document.querySelectorAll('video').forEach(v => {
+        v.style.display = 'none';
+      });
+      const flutterView = document.querySelector('flutter-view');
+      if (flutterView && flutterView.shadowRoot) {
+        flutterView.shadowRoot.querySelectorAll('video').forEach(v => {
+          v.style.display = 'none';
+        });
+      }
     };
   </script>
 </head>

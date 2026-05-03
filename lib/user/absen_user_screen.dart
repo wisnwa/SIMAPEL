@@ -21,6 +21,13 @@ external JSNumber compareFacesJS(JSArray desc1, JSArray desc2);
 @JS('fixIOSCameraPreview')
 external void fixIOSCameraPreviewJS();
 
+// ── [TAMBAHAN] JS interop untuk sync posisi video & hide video ────────────────
+@JS('syncCameraPosition')
+external void syncCameraPositionJS(JSNumber x, JSNumber y, JSNumber w, JSNumber h);
+
+@JS('hideCameraPreview')
+external void hideCameraPreviewJS();
+
 // ============================================================
 // MODEL
 // ============================================================
@@ -62,8 +69,9 @@ class AbsenUserScreen extends StatefulWidget {
   State<AbsenUserScreen> createState() => _AbsenUserScreenState();
 }
 
+// [TAMBAHAN] Tambahkan WidgetsBindingObserver untuk deteksi resize/orientasi
 class _AbsenUserScreenState extends State<AbsenUserScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
 
   // ── Warna (konsisten dengan presensi_screen, face_geo_screen, permission_screen)
   static const Color primaryBlue   = Color(0xFF0066B3);
@@ -75,6 +83,9 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   static const Color successGreen  = Color(0xFF16A34A);
   static const Color warningOrange = Color(0xFFD97706);
   static const Color dangerRed     = Color(0xFFDC2626);
+
+  // [TAMBAHAN] GlobalKey untuk tracking posisi widget bingkai kamera
+  final GlobalKey _cameraKey = GlobalKey();
 
   // ── Alur: idle → cek_lokasi → face_id → catatan → selesai ─────────────────
   String _step      = 'idle';
@@ -111,9 +122,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   String? _waktuCheckOut;
 
   // ── Dokumen ID — FORMAT: {userId}_{yyyy_MM_dd} ─────────────────────────────
-  // Sama persis dengan convention permission_screen.dart:
-  //   '{widget.userId}_${DateFormat('yyyyMMdd').format(date)}'
-  // Di sini kita pakai format yang sama agar dokumen tidak overlap
   String  _docId    = '';
   String  _todayKey = ''; // yyyy_MM_dd
 
@@ -140,6 +148,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   @override
   void initState() {
     super.initState();
+    // [TAMBAHAN] Daftarkan observer untuk mendeteksi perubahan ukuran layar
+    WidgetsBinding.instance.addObserver(this);
     _updateClock();
     _clockTimer = Timer.periodic(
         const Duration(seconds: 1), (_) => _updateClock());
@@ -153,12 +163,46 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   @override
   void dispose() {
+    // [TAMBAHAN] Hapus observer & sembunyikan video HTML saat screen di-dispose
+    WidgetsBinding.instance.removeObserver(this);
+    if (kIsWeb) hideCameraPreviewJS();
     _clockTimer.cancel();
     _pulseCtrl.dispose();
     _faceScanTimer?.cancel();
     _camCtrl?.dispose();
     _kegiatanController.dispose();
     super.dispose();
+  }
+
+  // [TAMBAHAN] Dipanggil otomatis saat ukuran layar / orientasi berubah
+  @override
+  void didChangeMetrics() {
+    _syncVideoPosition();
+  }
+
+  // ============================================================
+  // [TAMBAHAN] SYNC POSISI VIDEO HTML KE BINGKAI FLUTTER
+  // Logika identik dengan face_geo_screen.dart:
+  //   - Ambil koordinat absolut widget via RenderBox.localToGlobal
+  //   - Kirim ke JS agar <video> di HTML menempel tepat di atasnya
+  // ============================================================
+  void _syncVideoPosition() {
+    // Hanya sync jika kamera sedang aktif dan platform Web
+    if (!_camReady || !kIsWeb) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final renderObject = _cameraKey.currentContext?.findRenderObject();
+      if (renderObject is RenderBox && renderObject.hasSize) {
+        final position = renderObject.localToGlobal(Offset.zero);
+        final size     = renderObject.size;
+        syncCameraPositionJS(
+          position.dx.toJS,
+          position.dy.toJS,
+          size.width.toJS,
+          size.height.toJS,
+        );
+      }
+    });
   }
 
   void _updateClock() {
@@ -176,8 +220,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   // LOAD DATA AWAL
   // ============================================================
 
-  /// Buat docId yang konsisten dengan permission_screen.dart
-  /// Format: {userId}_{yyyyMMdd}  (tanpa underscore di bagian tanggal)
   String _buildDocId(String userId, DateTime date) {
     return '${userId}_${DateFormat('yyyyMMdd').format(date)}';
   }
@@ -219,16 +261,13 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         final ud          = userDoc.data()!;
         _namaUser         = ud['nama']        ?? 'User';
         _idDivisiUser     = ud['idDivisi']    ?? 'unknown';
-        _userFaceEmbedding = ud['face_embedding']; // per-user, bukan admin global
+        _userFaceEmbedding = ud['face_embedding'];
       }
 
-      // 3. Cek dokumen absen hari ini via docId (bukan query where)
-      //    Dokumen ini bisa dibuat oleh absen_user_screen (hadir)
-      //    atau permission_screen (Izin/Sakit)
+      // 3. Cek dokumen absen hari ini
       await _cekDokumenHariIni();
 
-      // 4. Tulis dokumen alfa untuk hari-hari yang terlewat (tanpa absen)
-      //    Ini berjalan di background, tidak memblokir UI
+      // 4. Tulis dokumen alfa untuk hari-hari yang terlewat
       _writeMissingAlfaDays();
 
       setState(() => _isLoading = false);
@@ -238,7 +277,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     }
   }
 
-  /// Baca dokumen absen hari ini langsung via docId
   Future<void> _cekDokumenHariIni() async {
     try {
       final doc = await FirebaseFirestore.instance
@@ -247,7 +285,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           .get();
 
       if (!doc.exists || doc.data() == null) {
-        // Belum ada dokumen hari ini
         _statusHariIni = null;
         _sudahCheckIn  = false;
         _sudahCheckOut = false;
@@ -275,19 +312,14 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   }
 
   // ============================================================
-  // ALFA AUTO-WRITE untuk hari-hari yang terlewat
+  // ALFA AUTO-WRITE
   // ============================================================
-
-  /// Cek 30 hari ke belakang. Jika hari kerja (Senin–Jumat) dan
-  /// tidak ada dokumen absensi → tulis dokumen alfa.
-  /// Fungsi ini berjalan di background tanpa menunggu hasil.
   Future<void> _writeMissingAlfaDays() async {
     if (_namaUser == null) return;
 
     final db  = FirebaseFirestore.instance;
     final now = DateTime.now();
 
-    // Ambil tanggal mulai magang dari data user (opsional, fallback 30 hari)
     DateTime startCheck = now.subtract(const Duration(days: 30));
     try {
       final userDoc =
@@ -303,7 +335,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       }
     } catch (_) {}
 
-    // Iterasi tiap hari dari startCheck s/d kemarin
     DateTime cursor = DateTime(
         startCheck.year, startCheck.month, startCheck.day);
     final yesterday = DateTime(now.year, now.month, now.day)
@@ -312,14 +343,10 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     final List<Future<void>> writes = [];
 
     while (!cursor.isAfter(yesterday)) {
-      // Hanya hari kerja (1=Senin … 5=Jumat)
       if (cursor.weekday <= 5) {
-        final alfaDocId  =
-            _buildDocId(widget.userId, cursor);
-        final alfaTglKey =
-            DateFormat('yyyy_MM_dd').format(cursor);
+        final alfaDocId  = _buildDocId(widget.userId, cursor);
+        final alfaTglKey = DateFormat('yyyy_MM_dd').format(cursor);
 
-        // Gunakan set dengan merge:false hanya jika belum ada
         final docRef = db.collection('absensi').doc(alfaDocId);
         writes.add(docRef.get().then((snap) {
           if (!snap.exists) {
@@ -341,7 +368,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       cursor = cursor.add(const Duration(days: 1));
     }
 
-    // Jalankan semua write secara paralel (max 10 bersamaan)
     for (int i = 0; i < writes.length; i += 10) {
       final batch = writes.skip(i).take(10).toList();
       await Future.wait(batch);
@@ -351,7 +377,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   // ============================================================
   // STEP 1 — CEK LOKASI (AUTO)
   // ============================================================
-
   Future<void> _mulaiAbsen(String tipe) async {
     setState(() {
       _tipeAbsen       = tipe;
@@ -442,18 +467,16 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         }
       }
     } catch (e) {
-      debugPrint("Gagal kamera: $e");
-      _showSnack('Gagal membuka kamera: ${e.toString()}', isError: true); // Error tercetak ke layar user
+      debugPrint("Gagal cek lokasi: $e");
+      _showSnack('Gagal cek lokasi: ${e.toString()}', isError: true);
       setState(() => _step = 'idle');
     }
   }
 
   // ============================================================
-  // STEP 2 — FACE ID (validasi per-user)
+  // STEP 2 — FACE ID
   // ============================================================
-
   Future<void> _mulaiScanWajah() async {
-    // Validasi: user harus punya face_embedding sendiri
     if (_userFaceEmbedding == null ||
         (_userFaceEmbedding as List).isEmpty) {
       _showSnack(
@@ -486,13 +509,14 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           front, ResolutionPreset.low, enableAudio: false);
       await _camCtrl!.initialize();
       if (!mounted) return;
-      
+
       setState(() => _camReady = true);
-      
-      // FIX: Beri jeda agar Flutter selesai menggambar CameraPreview ke Web Canvas
+
       if (kIsWeb) {
         Future.delayed(const Duration(milliseconds: 500), () {
           fixIOSCameraPreviewJS();
+          // [TAMBAHAN] Sync posisi pertama kali setelah kamera siap
+          _syncVideoPosition();
         });
       }
 
@@ -569,6 +593,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   void _hentikanKamera() {
     _faceScanTimer?.cancel();
+    // [TAMBAHAN] Sembunyikan video HTML sebelum dispose controller
+    if (kIsWeb) hideCameraPreviewJS();
     _camCtrl?.dispose();
     _camCtrl  = null;
     _camReady = false;
@@ -576,26 +602,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   // ============================================================
   // SIMPAN KE FIRESTORE
-  // DocId: {userId}_{yyyyMMdd} — konsisten dengan permission_screen.dart
-  //
-  // Struktur field sinkron dengan presensi_screen.dart:
-  //   idUser      → String
-  //   idDivisi    → String        (filter dropdown divisi)
-  //   nama        → String        (kolom Nama di tabel)
-  //   tanggal     → 'yyyy_MM_dd'  (filter & display)
-  //   status      → 'hadir'
-  //   lampiran    → null
-  //   checkIn.jam         → Timestamp  (_formatJam)
-  //   checkIn.lokasi      → GeoPoint   (_formatLokasi)
-  //   checkIn.namaLokasi  → String
-  //   checkIn.foto        → String?
-  //   checkOut.jam        → Timestamp
-  //   checkOut.lokasi     → GeoPoint
-  //   checkOut.namaLokasi → String
-  //   checkOut.kegiatan   → String     (kolom Ringkasan Aktivitas)
-  //   checkOut.foto       → String?
   // ============================================================
-
   Future<void> _prosesAbsen() async {
     setState(() => _isProcessing = true);
     _hentikanKamera();
@@ -611,8 +618,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           .doc(_docId);
 
       if (_tipeAbsen == 'check_in') {
-        // Gunakan set dengan merge:true agar tidak menimpa field lain
-        // jika dokumen sudah ada (seharusnya belum, tapi aman)
         await docRef.set({
           'idUser'   : widget.userId,
           'idDivisi' : _idDivisiUser ?? 'unknown',
@@ -641,14 +646,13 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         if (mounted) setState(() => _step = 'idle');
 
       } else {
-        // CHECK OUT — update dokumen yang sudah ada
         final kegiatan = _kegiatanController.text.trim();
         await docRef.update({
           'checkOut': {
             'jam'        : jamTs,
             'lokasi'     : geoPoint,
             'namaLokasi' : _lokasiTerdekat?.nama ?? '-',
-            'kegiatan'   : kegiatan,   // ← kolom Ringkasan Aktivitas
+            'kegiatan'   : kegiatan,
             'foto'       : _fotoCheckBase64,
           },
         });
@@ -683,7 +687,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   }
 
   // ============================================================
-  // HELPER: apakah hari ini sudah ada dokumen (izin/sakit/hadir)?
+  // HELPER
   // ============================================================
   bool get _sudahAdaDokumenHariIni => _statusHariIni != null;
   bool get _isIzinAtauSakit =>
@@ -692,9 +696,11 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   // ============================================================
   // BUILD UI
   // ============================================================
-
   @override
   Widget build(BuildContext context) {
+    // [TAMBAHAN] Sync posisi video setiap kali frame dirender ulang
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncVideoPosition());
+
     if (_isLoading) {
       return const Scaffold(
           backgroundColor: bgGrey,
@@ -703,11 +709,18 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     }
     return Scaffold(
       backgroundColor: bgGrey,
-      body: SafeArea(
-        child: Column(children: [
-          _buildHeader(),
-          Expanded(child: _buildBody()),
-        ]),
+      // [TAMBAHAN] NotificationListener untuk sync saat scroll
+      body: NotificationListener<ScrollNotification>(
+        onNotification: (ScrollNotification notification) {
+          _syncVideoPosition();
+          return false;
+        },
+        child: SafeArea(
+          child: Column(children: [
+            _buildHeader(),
+            Expanded(child: _buildBody()),
+          ]),
+        ),
       ),
     );
   }
@@ -735,7 +748,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         ),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // Row: back + title + step badge
         Row(children: [
           GestureDetector(
             onTap: () {
@@ -791,7 +803,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         ]),
         const SizedBox(height: 20),
 
-        // Jam digital
         Center(child: Column(children: [
           Text(_jamSekarang,
               style: const TextStyle(
@@ -809,7 +820,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         ])),
         const SizedBox(height: 20),
 
-        // Status bar check in / check out
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
@@ -866,7 +876,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       child: Column(children: [
         const SizedBox(height: 8),
 
-        // ── Banner: wajah belum terdaftar ────────────────────────────
         if (_faceIdEnabled && _userFaceEmbedding == null)
           _bannerWarning(
             Icons.face_retouching_off,
@@ -874,7 +883,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             'Hubungi admin untuk mendaftarkan wajah agar dapat absen.',
           ),
 
-        // ── Banner: sudah izin/sakit, tidak bisa absen ───────────────
         if (_isIzinAtauSakit)
           _bannerInfo(
             Icons.event_busy,
@@ -883,7 +891,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             color: warningOrange,
           ),
 
-        // ── Banner: sudah absen, tidak bisa izin ─────────────────────
         if (_sudahCheckIn && !_isIzinAtauSakit)
           _bannerInfo(
             Icons.check_circle,
@@ -892,7 +899,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             color: successGreen,
           ),
 
-        // ── Info cara absen ──────────────────────────────────────────
         if (!_isIzinAtauSakit)
           Container(
             width: double.infinity,
@@ -938,7 +944,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             ]),
           ),
 
-        // ── Tombol Check In / Check Out ──────────────────────────────
         if (_sudahCheckIn && _sudahCheckOut)
           _buildSelesaiCard()
         else if (_isIzinAtauSakit)
@@ -1082,7 +1087,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                   fontWeight: FontWeight.w700,
                   color: textDark)),
           const Spacer(),
-          // Badge status hari ini
           if (_statusHariIni != null)
             Container(
               padding:
@@ -1364,7 +1368,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           ],
           const SizedBox(height: 24),
 
-          // Di luar zona → blokir
           if (!_isLoadingLokasi && !_dalamRadius)
             Container(
               width: double.infinity,
@@ -1415,7 +1418,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               ]),
             ),
 
-          // Dalam zona → info transisi
           if (!_isLoadingLokasi && _dalamRadius)
             Container(
               padding: const EdgeInsets.all(12),
@@ -1476,7 +1478,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       child: Column(children: [
         const SizedBox(height: 8),
 
-        // Info header
         Row(children: [
           Container(
               padding: const EdgeInsets.all(8),
@@ -1500,7 +1501,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         ]),
         const SizedBox(height: 16),
 
-        // Kamera
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(12),
@@ -1509,22 +1509,25 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               borderRadius: BorderRadius.circular(16)),
           child: Column(children: [
             Stack(alignment: Alignment.center, children: [
-              
-              // --- MULAI PENGECEKAN PLATFORM (WEB VS NATIVE) ---
-              // FIX: Unified Camera Preview Sangat Ringan
+
+              // ── [MODIFIKASI] Tambahkan _cameraKey dan transparan agar sync ──
+              // Logika identik dengan face_geo_screen.dart:
+              //   - Container transparan jadi "lubang" agar video HTML terlihat
+              //   - GlobalKey dipakai _syncVideoPosition() untuk ambil koordinat
               Container(
+                key: _cameraKey, // ← [TAMBAHAN] GlobalKey untuk tracking posisi
                 width: double.infinity,
                 height: 300,
                 clipBehavior: Clip.hardEdge,
                 decoration: BoxDecoration(
-                  color: Colors.transparent, // Biarkan transparan
+                  color: Colors.transparent, // ← transparan = "lubang" untuk video HTML
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: _camReady && _camCtrl != null
                     ? SizedBox(
                         width: double.infinity,
                         height: double.infinity,
-                        child: CameraPreview(_camCtrl!), // TANPA FittedBox
+                        child: CameraPreview(_camCtrl!),
                       )
                     : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -1534,7 +1537,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                           const CircularProgressIndicator(color: Colors.grey, strokeWidth: 2),
                         ]),
               ),
-              // --- SELESAI PENGECEKAN PLATFORM ---
 
               if (_camReady)
                 AnimatedContainer(
@@ -1604,7 +1606,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         ),
         const SizedBox(height: 14),
 
-        // Tips
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(12),
@@ -1662,7 +1663,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   }
 
   // ── STEP 3 (CHECKOUT): FORM CATATAN KEGIATAN ─────────────────────────────────
-  // Field 'kegiatan' → dibaca presensi_screen: d['checkOut']?['kegiatan']
   Widget _buildCatatanView() {
     final bool cukup = _kegiatanController.text.trim().length >= 10;
 
@@ -1709,7 +1709,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             ]),
             const SizedBox(height: 14),
 
-            // Konfirmasi verifikasi berhasil
             Container(
               padding: const EdgeInsets.all(10),
               margin: const EdgeInsets.only(bottom: 14),
@@ -1730,7 +1729,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               ]),
             ),
 
-            // Label — nama field sesuai presensi_screen.dart
             const Text('Ringkasan Aktivitas *',
                 style: TextStyle(
                     fontSize: 13,

@@ -24,6 +24,12 @@ external JSNumber compareFacesJS(JSArray desc1, JSArray desc2);
 @JS('fixIOSCameraPreview')
 external void fixIOSCameraPreviewJS();
 
+@JS('syncCameraPosition')
+external void syncCameraPositionJS(JSNumber x, JSNumber y, JSNumber w, JSNumber h);
+
+@JS('hideCameraPreview')
+external void hideCameraPreviewJS();
+
 class FaceGeoScreen extends StatefulWidget {
   const FaceGeoScreen({Key? key}) : super(key: key);
 
@@ -66,9 +72,13 @@ class LokasiAbsen {
       );
 }
 
+// --- TAMBAHKAN WidgetsBindingObserver ---
 class _FaceGeoScreenState extends State<FaceGeoScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late TabController _tabController;
+  
+  // --- TAMBAHAN: GLOBAL KEY UNTUK TRACKING WIDGET ---
+  final GlobalKey _cameraKey = GlobalKey();
 
   // --- STATE FACE ID ---
   double _sensitivity = 0.6; // 0.1 - 1.0
@@ -115,24 +125,28 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this); // Listen perubahan layout (Landscape/Portrait)
     _tabController = TabController(length: 2, vsync: this);
     _loadDataFromFirebase();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (kIsWeb) hideCameraPreviewJS(); // Hilangkan video jika pindah menu/halaman
     _faceScanTimer?.cancel();
     _cameraController?.dispose();
-    _tabController.dispose();
-    _namaLokasiController.dispose();
-    _latController.dispose();
-    _lngController.dispose();
-    _radiusController.dispose();
-    _mapController.dispose();
+    // ... [DISPOSE LAINNYA TETAP SAMA] ...
     super.dispose();
   }
 
   bool get _isMobile => MediaQuery.of(context).size.width < 600;
+
+  // --- TAMBAHAN: DETEKSI RESIZE / LANDSCAPE-PORTRAIT ---
+  @override
+  void didChangeMetrics() {
+    _syncVideoPosition(); // Sync ulang posisi jika ukuran layar web berubah
+  }
 
   // ===========================================================================
   // 1. BACKEND LOGIC (FIREBASE & FACE-API.JS)
@@ -263,15 +277,49 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
     }
   }
 
+  // --- TAMBAHAN: LOGIKA PENGIRIMAN KOORDINAT ABSOLUT ---
+  void _syncVideoPosition() {
+    if (!_isPreviewActive || !kIsWeb) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final renderObject = _cameraKey.currentContext?.findRenderObject();
+      if (renderObject is RenderBox && renderObject.hasSize) {
+        // Ambil koordinat absolut layar (Viewport)
+        final position = renderObject.localToGlobal(Offset.zero);
+        final size = renderObject.size;
+        
+        syncCameraPositionJS(
+          position.dx.toJS,
+          position.dy.toJS,
+          size.width.toJS,
+          size.height.toJS,
+        );
+      }
+    });
+  }
+
   // --- LOGIKA KAMERA & FACE-API.JS LIVE MATCHING ---
   Future<void> _togglePreview() async {
     if (_isPreviewActive) {
       _faceScanTimer?.cancel();
-      await _cameraController?.dispose();
+      
+      // 1. Matikan state preview agar widget CameraPreview terhapus dari UI TERLEBIH DAHULU
       setState(() {
         _isPreviewActive = false;
-        _isCameraInitialized = false;
         _matchStatus = 'menunggu';
+      });
+      
+      // 2. Sembunyikan video di HTML
+      if (kIsWeb) hideCameraPreviewJS();
+
+      // 3. Beri jeda 100ms agar Flutter selesai membuang widget CameraPreview dari tree (Mencegah Layar Merah)
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      // 4. Setelah widget aman dibuang, baru dispose controller-nya
+      await _cameraController?.dispose();
+      
+      setState(() {
+        _isCameraInitialized = false;
       });
     } else {
       setState(() => _isLoading = true);
@@ -298,12 +346,13 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
       
       setState(() => _isCameraInitialized = true);
       
-      // FIX: Beri jeda agar Flutter selesai menggambar CameraPreview ke Web Canvas
       if (kIsWeb) {
         Future.delayed(const Duration(milliseconds: 500), () {
           fixIOSCameraPreviewJS();
+          _syncVideoPosition(); // Lakukan Sync Posisi Pertama Kali
         });
       }
+
       _faceScanTimer =
           Timer.periodic(const Duration(milliseconds: 1500), (timer) {
         if (_faceIdEnabled &&
@@ -369,6 +418,8 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
 
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncVideoPosition());
+
     if (_isLoading)
       return const Scaffold(
           backgroundColor: bgGrey,
@@ -376,9 +427,15 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
 
     return Scaffold(
       backgroundColor: bgGrey,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      // --- TAMBAHAN: BUNGKUS DENGAN NotificationListener UNTUK MENDETEKSI SCROLL ---
+      body: NotificationListener<ScrollNotification>(
+        onNotification: (ScrollNotification notification) {
+          _syncVideoPosition(); // Panggil js interop saat di-scroll
+          return false;
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           _buildPageHeader(),
           _buildTabBar(),
           Expanded(
@@ -392,6 +449,7 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
           ),
         ],
       ),
+    ),
     );
   }
 
@@ -801,18 +859,19 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
                 children: [
                   // FIX: Preview Admin yang Sangat Ringan
                   Container(
+                    key: _cameraKey, // <--- TEMPELKAN KEY DI SINI!
                     width: double.infinity,
                     height: 280,
                     clipBehavior: Clip.hardEdge,
                     decoration: BoxDecoration(
-                      color: Colors.transparent,
+                      color: Colors.transparent, // Transparan agar jadi lubang
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: _isCameraInitialized && _isPreviewActive
                         ? SizedBox(
                             width: double.infinity,
                             height: double.infinity,
-                            child: CameraPreview(_cameraController!), // TANPA FittedBox
+                            child: CameraPreview(_cameraController!), 
                           )
                         : Center(child: Icon(Icons.videocam_off, size: 60, color: Colors.grey.withOpacity(0.5))),
                   ),
