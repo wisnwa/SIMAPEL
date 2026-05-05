@@ -38,6 +38,15 @@ dev_dependencies:
     sdk: flutter
 
   flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  image_path: assets/gambar/app_icon.png
+  android: launcher_icon
+  ios: true
+  remove_alpha_ios: true
+  web:
+    generate: true
 
 flutter:
 
