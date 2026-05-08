@@ -279,48 +279,33 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
 
   // --- TAMBAHAN: LOGIKA PENGIRIMAN KOORDINAT ABSOLUT ---
   void _syncVideoPosition() {
-    if (!_isPreviewActive || !kIsWeb) return;
+    if (!_isCameraInitialized || !kIsWeb) return; // ← pakai flag yang benar
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final renderObject = _cameraKey.currentContext?.findRenderObject();
       if (renderObject is RenderBox && renderObject.hasSize) {
-        // Ambil koordinat absolut layar (Viewport)
         final position = renderObject.localToGlobal(Offset.zero);
-        final size = renderObject.size;
-        
+        final size     = renderObject.size;
         syncCameraPositionJS(
-          position.dx.toJS,
-          position.dy.toJS,
-          size.width.toJS,
-          size.height.toJS,
+          position.dx.toJS, position.dy.toJS,
+          size.width.toJS,  size.height.toJS,
         );
       }
     });
   }
 
-  // --- LOGIKA KAMERA & FACE-API.JS LIVE MATCHING ---
+  // Di _togglePreview() — tambahkan blok re-sync setelah setState
   Future<void> _togglePreview() async {
     if (_isPreviewActive) {
       _faceScanTimer?.cancel();
-      
-      // 1. Matikan state preview agar widget CameraPreview terhapus dari UI TERLEBIH DAHULU
       setState(() {
         _isPreviewActive = false;
         _matchStatus = 'menunggu';
       });
-      
-      // 2. Sembunyikan video di HTML
       if (kIsWeb) hideCameraPreviewJS();
-
-      // 3. Beri jeda 100ms agar Flutter selesai membuang widget CameraPreview dari tree (Mencegah Layar Merah)
       await Future.delayed(const Duration(milliseconds: 100));
-
-      // 4. Setelah widget aman dibuang, baru dispose controller-nya
       await _cameraController?.dispose();
-      
-      setState(() {
-        _isCameraInitialized = false;
-      });
+      setState(() => _isCameraInitialized = false);
     } else {
       setState(() => _isLoading = true);
       await _initCamera();
@@ -328,6 +313,16 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
         _isPreviewActive = true;
         _isLoading = false;
       });
+
+      //Panggil ulang fixIOS + sync SETELAH widget muncul di tree
+      if (kIsWeb) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          fixIOSCameraPreviewJS(); // Re-fix karena sekarang widget baru visible
+          _syncVideoPosition();
+          Future.delayed(const Duration(milliseconds: 300), _syncVideoPosition);
+          Future.delayed(const Duration(milliseconds: 600), _syncVideoPosition);
+        });
+      }
     }
   }
 
@@ -349,7 +344,6 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
       if (kIsWeb) {
         Future.delayed(const Duration(milliseconds: 500), () {
           fixIOSCameraPreviewJS();
-          _syncVideoPosition(); // Lakukan Sync Posisi Pertama Kali
         });
       }
 

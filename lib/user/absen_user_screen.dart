@@ -106,6 +106,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   Timer?            _faceScanTimer;
   String?           _fotoCheckBase64;
   bool              _faceVerified    = false;
+  Timer?            _syncTimer; 
 
   // Konfigurasi dari admin (face_geo_screen.dart)
   List<dynamic>? _userFaceEmbedding;
@@ -163,12 +164,12 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   @override
   void dispose() {
-    // [TAMBAHAN] Hapus observer & sembunyikan video HTML saat screen di-dispose
     WidgetsBinding.instance.removeObserver(this);
     if (kIsWeb) hideCameraPreviewJS();
     _clockTimer.cancel();
     _pulseCtrl.dispose();
     _faceScanTimer?.cancel();
+    _syncTimer?.cancel(); // ✅ [FIX] Pastikan timer dibersihkan
     _camCtrl?.dispose();
     _kegiatanController.dispose();
     super.dispose();
@@ -512,14 +513,20 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
       setState(() => _camReady = true);
 
+      // Di _mulaiScanWajah() — ganti blok kIsWeb dengan ini:
       if (kIsWeb) {
         Future.delayed(const Duration(milliseconds: 500), () {
           fixIOSCameraPreviewJS();
-          // [TAMBAHAN] Sync posisi pertama kali setelah kamera siap
           _syncVideoPosition();
+
+          // ✅ [FIX] Sync terus-menerus tiap 200ms selama kamera aktif
+          // Mengatasi SafeArea yang berubah dinamis di iPhone Safari
+          _syncTimer?.cancel();
+          _syncTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
+            if (mounted && _camReady) _syncVideoPosition();
+          });
         });
       }
-
       _faceScanTimer = Timer.periodic(
         const Duration(milliseconds: 1500),
         (_) {
@@ -592,12 +599,13 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   }
 
   void _hentikanKamera() {
-    _faceScanTimer?.cancel();
-    // [TAMBAHAN] Sembunyikan video HTML sebelum dispose controller
-    if (kIsWeb) hideCameraPreviewJS();
-    _camCtrl?.dispose();
-    _camCtrl  = null;
-    _camReady = false;
+  _faceScanTimer?.cancel();
+  _syncTimer?.cancel(); // ✅ [FIX] Stop continuous sync
+  _syncTimer = null;
+  if (kIsWeb) hideCameraPreviewJS();
+  _camCtrl?.dispose();
+  _camCtrl  = null;
+  _camReady = false;
   }
 
   // ============================================================
