@@ -1516,77 +1516,106 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               color: const Color(0xFF1E2B3C),
               borderRadius: BorderRadius.circular(16)),
           child: Column(children: [
-            Stack(alignment: Alignment.center, children: [
-
-              // ── [MODIFIKASI] Tambahkan _cameraKey dan transparan agar sync ──
-              // Logika identik dengan face_geo_screen.dart:
-              //   - Container transparan jadi "lubang" agar video HTML terlihat
-              //   - GlobalKey dipakai _syncVideoPosition() untuk ambil koordinat
-              Container(
-                key: _cameraKey, // ← [TAMBAHAN] GlobalKey untuk tracking posisi
-                width: double.infinity,
-                height: 300,
-                clipBehavior: Clip.hardEdge,
-                decoration: BoxDecoration(
-                  color: Colors.transparent, // ← transparan = "lubang" untuk video HTML
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: _camReady && _camCtrl != null
-                    ? SizedBox(
-                        width: double.infinity,
-                        height: double.infinity,
-                        child: CameraPreview(_camCtrl!),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                return Stack(
+                  alignment: Alignment.center, 
+                  children: [
+                    // FIX: Render Container ber-Key HANYA SAAT kamera siap agar Safari menggambar ulang DOM-nya
+                    if (_camReady && _camCtrl != null)
+                      RepaintBoundary( // Memaksa Safari membuat layer rendering baru yang akurat
+                        child: Container(
+                          key: _cameraKey, 
+                          width: constraints.maxWidth, // Mengganti double.infinity dengan pixel pasti
+                          height: 300,
+                          clipBehavior: Clip.hardEdge,
+                          decoration: BoxDecoration(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: double.infinity,
+                            child: CameraPreview(_camCtrl!),
+                          ),
+                        ),
                       )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.camera_front, size: 52, color: Colors.grey.withOpacity(0.3)),
-                          const SizedBox(height: 10),
-                          const CircularProgressIndicator(color: Colors.grey, strokeWidth: 2),
-                        ]),
-              ),
+                    else
+                      // Placeholder saat kamera belum siap (TANPA KEY)
+                      Container(
+                        width: constraints.maxWidth,
+                        height: 300,
+                        decoration: BoxDecoration(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.camera_front, size: 52, color: Colors.grey.withOpacity(0.3)),
+                            const SizedBox(height: 10),
+                            const CircularProgressIndicator(color: Colors.grey, strokeWidth: 2),
+                          ],
+                        ),
+                      ), // <--- Koma pemisah
 
-              if (_camReady)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  width: 160, height: 200,
-                  decoration: BoxDecoration(
-                      border:
-                          Border.all(color: borderFace, width: 3),
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-              if (_camReady)
-                Positioned(
-                  bottom: 12,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 7),
-                    decoration: BoxDecoration(
-                        color: Colors.black87,
-                        borderRadius: BorderRadius.circular(20)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (_faceStatus == 'scanning')
-                        const SizedBox(
-                            width: 10, height: 10,
-                            child: CircularProgressIndicator(
-                                color: Colors.white, strokeWidth: 1.5))
-                      else
-                        Container(
-                            width: 8, height: 8,
-                            decoration: BoxDecoration(
-                                color: borderFace,
-                                shape: BoxShape.circle)),
-                      const SizedBox(width: 6),
-                      Text(faceLabel,
-                          style: TextStyle(
-                              color: borderFace,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600)),
-                    ]),
-                  ),
-                ),
-            ]),
+                    if (_camReady)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        width: 160, 
+                        height: 200,
+                        decoration: BoxDecoration(
+                          border: Border.all(color: borderFace, width: 3),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ), // <--- Koma pemisah
+
+                    if (_camReady)
+                      Positioned(
+                        bottom: 12,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: Colors.black87,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min, 
+                            children: [
+                              if (_faceStatus == 'scanning')
+                                const SizedBox(
+                                  width: 10, height: 10,
+                                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 1.5),
+                                )
+                              else
+                                Container(
+                                  width: 8, height: 8,
+                                  decoration: BoxDecoration(
+                                    color: borderFace,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ), // <--- Koma pemisah
+                              const SizedBox(width: 6),
+                              Text(
+                                faceLabel,
+                                style: TextStyle(
+                                  color: borderFace,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ), // <--- Koma pemisah
+                  ],
+                ); // <--- Penutup return Stack
+              },
+            ), // <--- Penutup LayoutBuilder dan koma pemisah untuk elemen Column selanjutnya
+            
+            // Lanjutkan dengan kode if (_isProcessing) ... yang ada di bawahnya
+
             if (_isProcessing) ...[
               const SizedBox(height: 12),
               Container(

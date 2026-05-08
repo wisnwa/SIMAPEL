@@ -848,65 +848,86 @@ class _FaceGeoScreenState extends State<FaceGeoScreen>
                   ],
                 ),
               const SizedBox(height: 12),
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  // FIX: Preview Admin yang Sangat Ringan
-                  Container(
-                    key: _cameraKey, // <--- TEMPELKAN KEY DI SINI!
-                    width: double.infinity,
-                    height: 280,
-                    clipBehavior: Clip.hardEdge,
-                    decoration: BoxDecoration(
-                      color: Colors.transparent, // Transparan agar jadi lubang
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: _isCameraInitialized && _isPreviewActive
-                        ? SizedBox(
-                            width: double.infinity,
-                            height: double.infinity,
-                            child: CameraPreview(_cameraController!), 
-                          )
-                        : Center(child: Icon(Icons.videocam_off, size: 60, color: Colors.grey.withOpacity(0.5))),
-                  ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  return Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // FIX: Render Container ber-Key HANYA SAAT kamera siap
+                      if (_isCameraInitialized && _isPreviewActive)
+                        RepaintBoundary(
+                          child: Container(
+                            key: _cameraKey, 
+                            width: constraints.maxWidth, // Mengganti double.infinity dengan pixel pasti
+                            height: 280,
+                            clipBehavior: Clip.hardEdge,
+                            decoration: BoxDecoration(
+                              color: Colors.transparent, 
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: double.infinity,
+                              child: CameraPreview(_cameraController!), 
+                            ),
+                          ),
+                        )
+                      else
+                        // Placeholder saat kamera dimatikan (TANPA KEY)
+                        Container(
+                          width: constraints.maxWidth,
+                          height: 280,
+                          decoration: BoxDecoration(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Center(child: Icon(Icons.videocam_off, size: 60, color: Colors.grey.withOpacity(0.5))),
+                        ), // <--- Koma pemisah elemen children
 
-                  if (_isCameraInitialized &&
-                      _adminFaceEmbedding != null &&
-                      _isPreviewActive)
-                    Container(
-                        width: 140,
-                        height: 180,
-                        decoration: BoxDecoration(
-                            border:
-                                Border.all(color: borderColorStatus, width: 3),
-                            borderRadius: BorderRadius.circular(8))),
+                      if (_isCameraInitialized && _adminFaceEmbedding != null && _isPreviewActive)
+                        Container(
+                          width: 140,
+                          height: 180,
+                          decoration: BoxDecoration(
+                            border: Border.all(color: borderColorStatus, width: 3),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ), // <--- Koma pemisah elemen children
 
-                  if (_adminFaceEmbedding == null)
-                    Container(
-                        color: Colors.black54,
-                        padding: const EdgeInsets.all(8),
-                        child: const Text("Silakan Upload Foto Utama Dulu",
-                            style: TextStyle(color: Colors.white))),
+                      if (_adminFaceEmbedding == null)
+                        Container(
+                          color: Colors.black54,
+                          padding: const EdgeInsets.all(8),
+                          child: const Text(
+                            "Silakan Upload Foto Utama Dulu",
+                            style: TextStyle(color: Colors.white),
+                          ),
+                        ), // <--- Koma pemisah elemen children
 
-                  if (_isPreviewActive)
-                    Positioned(
-                      bottom: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                            color: Colors.black87,
-                            borderRadius: BorderRadius.circular(8)),
-                        child: Text(
-                            'Live Threshold: ${_sensitivity.toStringAsFixed(1)} | Status: ${_matchStatus.toUpperCase()}',
-                            style: TextStyle(
+                      if (_isPreviewActive)
+                        Positioned(
+                          bottom: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.black87,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              'Live Threshold: ${_sensitivity.toStringAsFixed(1)} | Status: ${_matchStatus.toUpperCase()}',
+                              style: TextStyle(
                                 color: borderColorStatus,
                                 fontSize: 12,
-                                fontWeight: FontWeight.w600)),
-                      ),
-                    ),
-                ],
-              ),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ), // <--- Koma pemisah elemen children
+                    ],
+                  ); // <--- Penutup return Stack
+                },
+              ), // <--- Penutup LayoutBuilder dan koma
+
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
