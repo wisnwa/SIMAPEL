@@ -11,7 +11,8 @@ class WaGatewayScreen extends StatefulWidget {
   State<WaGatewayScreen> createState() => _WaGatewayScreenState();
 }
 
-class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProviderStateMixin {
+class _WaGatewayScreenState extends State<WaGatewayScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
   // Controllers
@@ -77,18 +78,22 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
 
   Future<void> _loadInitialData() async {
     try {
-      DocumentSnapshot doc = await FirebaseFirestore.instance.collection('pengaturan').doc('wa_gateway').get();
+      DocumentSnapshot doc = await FirebaseFirestore.instance
+          .collection('pengaturan')
+          .doc('wa_gateway')
+          .get();
       if (doc.exists && doc.data() != null) {
         Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
-        
+
         setState(() {
           _apiKeyController.text = data['apiKey'] ?? '';
           _endpointController.text = data['endpointUrl'] ?? '';
-          _phoneController.text = data['nomorPengirim'] ?? ''; 
+          _phoneController.text = data['nomorPengirim'] ?? '';
           _testPhoneController.text = data['nomorUjicoba'] ?? '';
-          
+
           if (data['templates'] != null) {
-            _msgPendaftaranController.text = data['templates']['pendaftaran'] ?? '';
+            _msgPendaftaranController.text =
+                data['templates']['pendaftaran'] ?? '';
             _msgDiterimaController.text = data['templates']['diterima'] ?? '';
             _msgDitolakController.text = data['templates']['ditolak'] ?? '';
           }
@@ -102,7 +107,11 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
   }
 
   void _listenToStats() {
-    FirebaseFirestore.instance.collection('pengaturan').doc('wa_gateway').snapshots().listen((doc) {
+    FirebaseFirestore.instance
+        .collection('pengaturan')
+        .doc('wa_gateway')
+        .snapshots()
+        .listen((doc) {
       if (doc.exists && doc.data() != null && mounted) {
         Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
         setState(() {
@@ -125,13 +134,17 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
   Future<void> _handleSaveConfig() async {
     setState(() => _isSaving = true);
     try {
-      await FirebaseFirestore.instance.collection('pengaturan').doc('wa_gateway').set({
+      await FirebaseFirestore.instance
+          .collection('pengaturan')
+          .doc('wa_gateway')
+          .set({
         'apiKey': _apiKeyController.text,
         'endpointUrl': _endpointController.text,
         'nomorPengirim': _phoneController.text,
       }, SetOptions(merge: true)); // Merge agar statistik tidak hilang
 
-      if (mounted) _showSnack('Konfigurasi koneksi berhasil disimpan!', isSuccess: true);
+      if (mounted)
+        _showSnack('Konfigurasi koneksi berhasil disimpan!', isSuccess: true);
     } catch (e) {
       if (mounted) _showSnack('Gagal menyimpan: $e', isSuccess: false);
     } finally {
@@ -142,7 +155,10 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
   Future<void> _handleSaveTemplate() async {
     setState(() => _isSavingTemplate = true);
     try {
-      await FirebaseFirestore.instance.collection('pengaturan').doc('wa_gateway').set({
+      await FirebaseFirestore.instance
+          .collection('pengaturan')
+          .doc('wa_gateway')
+          .set({
         'templates': {
           'pendaftaran': _msgPendaftaranController.text,
           'diterima': _msgDiterimaController.text,
@@ -150,7 +166,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
         }
       }, SetOptions(merge: true));
 
-      if (mounted) _showSnack('Semua template berhasil disimpan!', isSuccess: true);
+      if (mounted)
+        _showSnack('Semua template berhasil disimpan!', isSuccess: true);
     } catch (e) {
       if (mounted) _showSnack('Gagal menyimpan template: $e', isSuccess: false);
     } finally {
@@ -160,11 +177,12 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
 
   void _toggleGateway(bool val) async {
     // UI update instan agar tidak lag
-    setState(() => _isConnected = val); 
+    setState(() => _isConnected = val);
     try {
-      await FirebaseFirestore.instance.collection('pengaturan').doc('wa_gateway').update({
-        'isActive': val
-      });
+      await FirebaseFirestore.instance
+          .collection('pengaturan')
+          .doc('wa_gateway')
+          .update({'isActive': val});
     } catch (e) {
       // Revert jika gagal
       setState(() => _isConnected = !val);
@@ -190,10 +208,10 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
 
     try {
       // Pastikan user menyimpan endpoint URL: https://api.watzap.id/v1/send_message
-      final endpoint = _endpointController.text; 
-      final apiKey = _apiKeyController.text; 
-      final numberKey = _phoneController.text; 
-      final targetPhone = _testPhoneController.text; 
+      final endpoint = _endpointController.text;
+      final apiKey = _apiKeyController.text;
+      final numberKey = _phoneController.text;
+      final targetPhone = _testPhoneController.text;
 
       // Ambil contoh pesan dari template pendaftaran untuk diuji coba
       String pesanUjiCoba = _msgPendaftaranController.text
@@ -223,7 +241,7 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
       // Evaluasi respon dari server Watzap
       if (response.statusCode == 200) {
         final resBody = jsonDecode(response.body);
-        
+
         // Watzap membalas sukses dengan nilai "status" = "200" (String) atau 200 (int)
         if (resBody['status'] == '200' || resBody['status'] == 200) {
           success = true;
@@ -242,7 +260,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
       WriteBatch batch = FirebaseFirestore.instance.batch();
 
       // Buat log bukti pengiriman (Dokumen Baru di Koleksi wa_log)
-      DocumentReference logRef = FirebaseFirestore.instance.collection('wa_log').doc();
+      DocumentReference logRef =
+          FirebaseFirestore.instance.collection('wa_log').doc();
       batch.set(logRef, {
         'dikirimPada': FieldValue.serverTimestamp(),
         'errorMessage': errorMsg,
@@ -254,7 +273,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
       });
 
       // Update statistik dashboard
-      DocumentReference gatewayRef = FirebaseFirestore.instance.collection('pengaturan').doc('wa_gateway');
+      DocumentReference gatewayRef =
+          FirebaseFirestore.instance.collection('pengaturan').doc('wa_gateway');
       batch.update(gatewayRef, {
         'nomorUjicoba': targetPhone,
         'statistik.totalTerkirim': FieldValue.increment(1),
@@ -267,7 +287,9 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
 
       if (mounted) {
         _showSnack(
-          success ? 'Uji Coba Berhasil! Cek WhatsApp Anda.' : 'Gagal mengirim: $errorMsg',
+          success
+              ? 'Uji Coba Berhasil! Cek WhatsApp Anda.'
+              : 'Gagal mengirim: $errorMsg',
           isSuccess: success,
         );
       }
@@ -278,7 +300,6 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
     }
   }
 
-
   // ===========================================================================
   // 4. UI BUILDING
   // ===========================================================================
@@ -286,7 +307,9 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
   @override
   Widget build(BuildContext context) {
     if (_isLoadingData) {
-      return const Scaffold(backgroundColor: bgGrey, body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+          backgroundColor: bgGrey,
+          body: Center(child: CircularProgressIndicator()));
     }
 
     return Scaffold(
@@ -316,21 +339,35 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
     return Container(
       width: double.infinity,
       color: Colors.white,
-      padding: EdgeInsets.fromLTRB(
-          isMobile ? 16 : 28, 16, isMobile ? 16 : 28, 14),
+      padding:
+          EdgeInsets.fromLTRB(isMobile ? 16 : 28, 16, isMobile ? 16 : 28, 14),
       child: isMobile
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: lightBlue, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.chat, color: Color(0xFF25D366), size: 20)),
+                    Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                            color: lightBlue,
+                            borderRadius: BorderRadius.circular(10)),
+                        child: const Icon(Icons.chat,
+                            color: Color(0xFF25D366), size: 20)),
                     const SizedBox(width: 12),
                     const Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('WA Gateway API', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: textDark)),
-                        Text('Pengaturan > WA Gateway API', style: TextStyle(fontSize: 11, color: textGrey)),
-                      ]),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('WA Gateway API',
+                                style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                    color: textDark)),
+                            Text('Pengaturan > WA Gateway API',
+                                style:
+                                    TextStyle(fontSize: 11, color: textGrey)),
+                          ]),
                     ),
                   ],
                 ),
@@ -340,13 +377,26 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
             )
           : Row(
               children: [
-                Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: lightBlue, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.chat, color: Color(0xFF25D366), size: 24)),
+                Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                        color: lightBlue,
+                        borderRadius: BorderRadius.circular(10)),
+                    child: const Icon(Icons.chat,
+                        color: Color(0xFF25D366), size: 24)),
                 const SizedBox(width: 14),
-                const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('WA Gateway API', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: textDark)),
-                  SizedBox(height: 2),
-                  Text('Pengaturan > WA Gateway API', style: TextStyle(fontSize: 12, color: textGrey)),
-                ]),
+                const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('WA Gateway API',
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: textDark)),
+                      SizedBox(height: 2),
+                      Text('Pengaturan > WA Gateway API',
+                          style: TextStyle(fontSize: 12, color: textGrey)),
+                    ]),
                 const Spacer(),
                 // Tombol cek status
                 // REMOVE: _isCheckingStatus and _handleCekStatus (not implemented)
@@ -364,14 +414,25 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
       decoration: BoxDecoration(
         color: _isConnected ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _isConnected ? const Color(0xFF86EFAC) : const Color(0xFFFCA5A5)),
+        border: Border.all(
+            color: _isConnected
+                ? const Color(0xFF86EFAC)
+                : const Color(0xFFFCA5A5)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: _isConnected ? green : red)),
+          Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle, color: _isConnected ? green : red)),
           const SizedBox(width: 8),
-          Text(_isConnected ? 'API Aktif' : 'API Tidak Aktif', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _isConnected ? green : red)),
+          Text(_isConnected ? 'API Aktif' : 'API Tidak Aktif',
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: _isConnected ? green : red)),
         ],
       ),
     );
@@ -388,9 +449,14 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
             unselectedLabelColor: textGrey,
             indicatorColor: primaryBlue,
             indicatorWeight: 3,
-            labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w400, fontSize: 14),
-            tabs: const [Tab(text: 'Konfigurasi API'), Tab(text: 'Editor Pesan')],
+            labelStyle:
+                const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            unselectedLabelStyle:
+                const TextStyle(fontWeight: FontWeight.w400, fontSize: 14),
+            tabs: const [
+              Tab(text: 'Konfigurasi API'),
+              Tab(text: 'Editor Pesan')
+            ],
           ),
           const Divider(height: 1, thickness: 1, color: borderColor),
         ],
@@ -405,13 +471,25 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
       child: isMobile
           ? Column(
               children: [
-                _buildCard(title: 'Konfigurasi Koneksi', icon: Icons.settings_ethernet, child: _buildKonfigurasiForm()),
+                _buildCard(
+                    title: 'Konfigurasi Koneksi',
+                    icon: Icons.settings_ethernet,
+                    child: _buildKonfigurasiForm()),
                 const SizedBox(height: 16),
-                _buildCard(title: 'Status Koneksi', icon: Icons.monitor_heart, child: _buildStatusKoneksi()),
+                _buildCard(
+                    title: 'Status Koneksi',
+                    icon: Icons.monitor_heart,
+                    child: _buildStatusKoneksi()),
                 const SizedBox(height: 16),
-                _buildCard(title: 'Uji Koneksi', icon: Icons.wifi_tethering, child: _buildTestKoneksi()),
+                _buildCard(
+                    title: 'Uji Koneksi',
+                    icon: Icons.wifi_tethering,
+                    child: _buildTestKoneksi()),
                 const SizedBox(height: 16),
-                _buildCard(title: 'Panduan Integrasi', icon: Icons.info_outline, child: _buildPanduan()),
+                _buildCard(
+                    title: 'Panduan Integrasi',
+                    icon: Icons.info_outline,
+                    child: _buildPanduan()),
               ],
             )
           : Row(
@@ -420,18 +498,30 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
                 Expanded(
                   flex: 3,
                   child: Column(children: [
-                    _buildCard(title: 'Konfigurasi Koneksi', icon: Icons.settings_ethernet, child: _buildKonfigurasiForm()),
+                    _buildCard(
+                        title: 'Konfigurasi Koneksi',
+                        icon: Icons.settings_ethernet,
+                        child: _buildKonfigurasiForm()),
                     const SizedBox(height: 20),
-                    _buildCard(title: 'Uji Koneksi', icon: Icons.wifi_tethering, child: _buildTestKoneksi()),
+                    _buildCard(
+                        title: 'Uji Koneksi',
+                        icon: Icons.wifi_tethering,
+                        child: _buildTestKoneksi()),
                   ]),
                 ),
                 const SizedBox(width: 20),
                 Expanded(
                   flex: 2,
                   child: Column(children: [
-                    _buildCard(title: 'Status Koneksi', icon: Icons.monitor_heart, child: _buildStatusKoneksi()),
+                    _buildCard(
+                        title: 'Status Koneksi',
+                        icon: Icons.monitor_heart,
+                        child: _buildStatusKoneksi()),
                     const SizedBox(height: 20),
-                    _buildCard(title: 'Panduan Integrasi', icon: Icons.info_outline, child: _buildPanduan()),
+                    _buildCard(
+                        title: 'Panduan Integrasi',
+                        icon: Icons.info_outline,
+                        child: _buildPanduan()),
                   ]),
                 ),
               ],
@@ -472,20 +562,26 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
         TextFormField(
           controller: _apiKeyController,
           obscureText: _obscureApiKey,
-          style: const TextStyle(fontSize: 13, color: textDark, fontFamily: 'monospace'),
+          style: const TextStyle(
+              fontSize: 13, color: textDark, fontFamily: 'monospace'),
           decoration: _inputDeco('Masukkan API Key').copyWith(
             prefixIcon: const Icon(Icons.key, size: 18, color: textGrey),
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  icon: Icon(_obscureApiKey ? Icons.visibility_off : Icons.visibility, size: 18, color: textGrey),
-                  onPressed: () => setState(() => _obscureApiKey = !_obscureApiKey),
+                  icon: Icon(
+                      _obscureApiKey ? Icons.visibility_off : Icons.visibility,
+                      size: 18,
+                      color: textGrey),
+                  onPressed: () =>
+                      setState(() => _obscureApiKey = !_obscureApiKey),
                 ),
                 IconButton(
                   icon: const Icon(Icons.copy, size: 18, color: textGrey),
                   onPressed: () {
-                    Clipboard.setData(ClipboardData(text: _apiKeyController.text));
+                    Clipboard.setData(
+                        ClipboardData(text: _apiKeyController.text));
                     _showSnack('API Key disalin!', isSuccess: true);
                   },
                 ),
@@ -503,7 +599,10 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
         TextFormField(
           controller: _endpointController,
           style: const TextStyle(fontSize: 13, color: textDark),
-          decoration: _inputDeco('https://api.watzap.id/v1/send_message').copyWith(prefixIcon: const Icon(Icons.link, size: 18, color: textGrey)),
+          decoration: _inputDeco('https://api.watzap.id/v1/send_message')
+              .copyWith(
+                  prefixIcon:
+                      const Icon(Icons.link, size: 18, color: textGrey)),
         ),
         const SizedBox(height: 16),
         _buildLabel('Nomor WhatsApp Pengirim / Number Key'),
@@ -527,9 +626,22 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: _isSaving ? null : _handleSaveConfig,
-                style: ElevatedButton.styleFrom(backgroundColor: primaryBlue, foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                icon: _isSaving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.save, size: 18),
-                label: Text(_isSaving ? 'Menyimpan...' : 'Simpan Konfigurasi', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryBlue,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10))),
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2))
+                    : const Icon(Icons.save, size: 18),
+                label: Text(_isSaving ? 'Menyimpan...' : 'Simpan Konfigurasi',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 14)),
               ),
             ),
           ],
@@ -542,13 +654,18 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Kirim pesan uji coba untuk memverifikasi koneksi API Anda:', style: TextStyle(fontSize: 13, color: textGrey)),
+        const Text('Kirim pesan uji coba untuk memverifikasi koneksi API Anda:',
+            style: TextStyle(fontSize: 13, color: textGrey)),
         const SizedBox(height: 14),
         TextFormField(
           controller: _testPhoneController,
           keyboardType: TextInputType.phone,
           style: const TextStyle(fontSize: 13, color: textDark),
-          decoration: _inputDeco('Nomor tujuan uji coba (cth: 0812xxx atau 6281xxx)').copyWith(prefixIcon: const Icon(Icons.send_to_mobile, size: 18, color: textGrey)),
+          decoration:
+              _inputDeco('Nomor tujuan uji coba (cth: 0812xxx atau 6281xxx)')
+                  .copyWith(
+                      prefixIcon: const Icon(Icons.send_to_mobile,
+                          size: 18, color: textGrey)),
         ),
         const SizedBox(height: 14),
         SizedBox(
@@ -556,9 +673,22 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
           height: 44,
           child: ElevatedButton.icon(
             onPressed: _isTesting ? null : _handleTest,
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            icon: _isTesting ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.chat, size: 18),
-            label: Text(_isTesting ? 'Mengirim...' : 'Kirim Pesan Uji Coba', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF25D366),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10))),
+            icon: _isTesting
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2))
+                : const Icon(Icons.chat, size: 18),
+            label: Text(_isTesting ? 'Mengirim...' : 'Kirim Pesan Uji Coba',
+                style:
+                    const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
           ),
         ),
       ],
@@ -573,19 +703,30 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
           width: double.infinity,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: _isConnected ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+            color: _isConnected
+                ? const Color(0xFFDCFCE7)
+                : const Color(0xFFFEE2E2),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _isConnected ? const Color(0xFF86EFAC) : const Color(0xFFFCA5A5)),
+            border: Border.all(
+                color: _isConnected
+                    ? const Color(0xFF86EFAC)
+                    : const Color(0xFFFCA5A5)),
           ),
           child: Row(
             children: [
-              Icon(_isConnected ? Icons.check_circle : Icons.cancel, color: _isConnected ? green : red, size: 32),
+              Icon(_isConnected ? Icons.check_circle : Icons.cancel,
+                  color: _isConnected ? green : red, size: 32),
               const SizedBox(width: 12),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_isConnected ? 'API Aktif' : 'API Tidak Aktif', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _isConnected ? green : red)),
-                  const Text('Terhubung secara Live dengan Database', style: TextStyle(fontSize: 11, color: textGrey)),
+                  Text(_isConnected ? 'API Aktif' : 'API Tidak Aktif',
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: _isConnected ? green : red)),
+                  const Text('Terhubung secara Live dengan Database',
+                      style: TextStyle(fontSize: 11, color: textGrey)),
                 ],
               ),
             ],
@@ -595,30 +736,49 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Aktifkan Gateway', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: textDark)),
-            Switch(value: _isConnected, activeColor: primaryBlue, onChanged: _toggleGateway),
+            const Text('Aktifkan Gateway',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: textDark)),
+            Switch(
+                value: _isConnected,
+                activeColor: primaryBlue,
+                onChanged: _toggleGateway),
           ],
         ),
         const Divider(color: borderColor),
         const SizedBox(height: 8),
-        _buildStatRow(Icons.send, 'Total Pesan Terkirim', _totalTerkirim.toString()),
+        _buildStatRow(
+            Icons.send, 'Total Pesan Terkirim', _totalTerkirim.toString()),
         const SizedBox(height: 10),
-        _buildStatRow(Icons.check_circle_outline, 'Pesan Berhasil', _pesanBerhasil.toString()),
+        _buildStatRow(Icons.check_circle_outline, 'Pesan Berhasil',
+            _pesanBerhasil.toString()),
         const SizedBox(height: 10),
-        _buildStatRow(Icons.error_outline, 'Pesan Gagal', _pesanGagal.toString(), isError: true),
+        _buildStatRow(
+            Icons.error_outline, 'Pesan Gagal', _pesanGagal.toString(),
+            isError: true),
         const SizedBox(height: 10),
-        _buildStatRow(Icons.speed, 'Avg. Response Time', '${_avgResponseTime}ms'),
+        _buildStatRow(
+            Icons.speed, 'Avg. Response Time', '${_avgResponseTime}ms'),
       ],
     );
   }
 
-  Widget _buildStatRow(IconData icon, String label, String value, {bool isError = false}) {
+  Widget _buildStatRow(IconData icon, String label, String value,
+      {bool isError = false}) {
     return Row(
       children: [
         Icon(icon, size: 16, color: isError ? red : primaryBlue),
         const SizedBox(width: 8),
-        Expanded(child: Text(label, style: const TextStyle(fontSize: 12, color: textGrey))),
-        Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isError ? red : textDark)),
+        Expanded(
+            child: Text(label,
+                style: const TextStyle(fontSize: 12, color: textGrey))),
+        Text(value,
+            style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: isError ? red : textDark)),
       ],
     );
   }
@@ -638,9 +798,22 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(width: 22, height: 22, decoration: const BoxDecoration(color: primaryBlue, shape: BoxShape.circle), child: Center(child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)))),
+              Container(
+                  width: 22,
+                  height: 22,
+                  decoration: const BoxDecoration(
+                      color: primaryBlue, shape: BoxShape.circle),
+                  child: Center(
+                      child: Text('${i + 1}',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold)))),
               const SizedBox(width: 10),
-              Expanded(child: Text(steps[i], style: const TextStyle(fontSize: 12, color: textGrey, height: 1.5))),
+              Expanded(
+                  child: Text(steps[i],
+                      style: const TextStyle(
+                          fontSize: 12, color: textGrey, height: 1.5))),
             ],
           ),
         );
@@ -655,24 +828,44 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
       child: isMobile
           ? Column(
               children: [
-                _buildCard(title: 'Template Pesan', icon: Icons.list_alt, child: _buildTemplateList()),
+                _buildCard(
+                    title: 'Template Pesan',
+                    icon: Icons.list_alt,
+                    child: _buildTemplateList()),
                 const SizedBox(height: 16),
-                _buildCard(title: 'Edit Pesan', icon: Icons.edit_note, child: _buildMessageEditor()),
+                _buildCard(
+                    title: 'Edit Pesan',
+                    icon: Icons.edit_note,
+                    child: _buildMessageEditor()),
                 const SizedBox(height: 16),
-                _buildCard(title: 'Variabel Tersedia', icon: Icons.data_object, child: _buildVariableChips()),
+                _buildCard(
+                    title: 'Variabel Tersedia',
+                    icon: Icons.data_object,
+                    child: _buildVariableChips()),
               ],
             )
           : Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(flex: 2, child: _buildCard(title: 'Template Pesan', icon: Icons.list_alt, child: _buildTemplateList())),
+                Expanded(
+                    flex: 2,
+                    child: _buildCard(
+                        title: 'Template Pesan',
+                        icon: Icons.list_alt,
+                        child: _buildTemplateList())),
                 const SizedBox(width: 20),
                 Expanded(
                   flex: 4,
                   child: Column(children: [
-                    _buildCard(title: 'Edit Pesan', icon: Icons.edit_note, child: _buildMessageEditor()),
+                    _buildCard(
+                        title: 'Edit Pesan',
+                        icon: Icons.edit_note,
+                        child: _buildMessageEditor()),
                     const SizedBox(height: 20),
-                    _buildCard(title: 'Variabel Tersedia (klik untuk salin)', icon: Icons.data_object, child: _buildVariableChips()),
+                    _buildCard(
+                        title: 'Variabel Tersedia (klik untuk salin)',
+                        icon: Icons.data_object,
+                        child: _buildVariableChips()),
                   ]),
                 ),
               ],
@@ -682,9 +875,24 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
 
   Widget _buildTemplateList() {
     final templates = [
-      {'key': 'pendaftaran', 'label': 'Konfirmasi Pendaftaran', 'icon': Icons.assignment, 'color': primaryBlue},
-      {'key': 'diterima', 'label': 'Pengajuan Diterima', 'icon': Icons.check_circle, 'color': green},
-      {'key': 'ditolak', 'label': 'Pengajuan Ditolak', 'icon': Icons.cancel, 'color': red},
+      {
+        'key': 'pendaftaran',
+        'label': 'Konfirmasi Pendaftaran',
+        'icon': Icons.assignment,
+        'color': primaryBlue
+      },
+      {
+        'key': 'diterima',
+        'label': 'Pengajuan Diterima',
+        'icon': Icons.check_circle,
+        'color': green
+      },
+      {
+        'key': 'ditolak',
+        'label': 'Pengajuan Ditolak',
+        'icon': Icons.cancel,
+        'color': red
+      },
     ];
 
     return Column(
@@ -696,13 +904,31 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
             duration: const Duration(milliseconds: 200),
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: isSelected ? lightBlue : Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: isSelected ? primaryBlue : borderColor, width: isSelected ? 2 : 1)),
+            decoration: BoxDecoration(
+                color: isSelected ? lightBlue : Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                    color: isSelected ? primaryBlue : borderColor,
+                    width: isSelected ? 2 : 1)),
             child: Row(
               children: [
-                Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: (t['color'] as Color).withOpacity(0.12), borderRadius: BorderRadius.circular(8)), child: Icon(t['icon'] as IconData, color: t['color'] as Color, size: 18)),
+                Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                        color: (t['color'] as Color).withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(8)),
+                    child: Icon(t['icon'] as IconData,
+                        color: t['color'] as Color, size: 18)),
                 const SizedBox(width: 12),
-                Expanded(child: Text(t['label'] as String, style: TextStyle(fontSize: 13, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, color: isSelected ? primaryBlue : textDark))),
-                if (isSelected) const Icon(Icons.chevron_right, color: primaryBlue, size: 18),
+                Expanded(
+                    child: Text(t['label'] as String,
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight:
+                                isSelected ? FontWeight.w700 : FontWeight.w500,
+                            color: isSelected ? primaryBlue : textDark))),
+                if (isSelected)
+                  const Icon(Icons.chevron_right, color: primaryBlue, size: 18),
               ],
             ),
           ),
@@ -742,12 +968,20 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(color: templateColor.withOpacity(0.08), borderRadius: BorderRadius.circular(8), border: Border.all(color: templateColor.withOpacity(0.3))),
+          decoration: BoxDecoration(
+              color: templateColor.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: templateColor.withOpacity(0.3))),
           child: Row(
             children: [
               Icon(Icons.edit, color: templateColor, size: 16),
               const SizedBox(width: 8),
-              Expanded(child: Text('Mengedit: $templateName', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: templateColor))),
+              Expanded(
+                  child: Text('Mengedit: $templateName',
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: templateColor))),
             ],
           ),
         ),
@@ -762,9 +996,15 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
             filled: true,
             fillColor: const Color(0xFFFAFBFC),
             contentPadding: const EdgeInsets.all(16),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: borderColor)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: borderColor)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: primaryBlue, width: 1.5)),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: borderColor)),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: borderColor)),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: primaryBlue, width: 1.5)),
           ),
         ),
         const SizedBox(height: 6),
@@ -772,7 +1012,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
           alignment: Alignment.centerRight,
           child: ValueListenableBuilder<TextEditingValue>(
             valueListenable: activeController,
-            builder: (_, value, __) => Text('${value.text.length} karakter', style: const TextStyle(fontSize: 11, color: textGrey)),
+            builder: (_, value, __) => Text('${value.text.length} karakter',
+                style: const TextStyle(fontSize: 11, color: textGrey)),
           ),
         ),
         const SizedBox(height: 16),
@@ -785,9 +1026,25 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: _isSavingTemplate ? null : _handleSaveTemplate,
-                style: ElevatedButton.styleFrom(backgroundColor: primaryBlue, foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                icon: _isSavingTemplate ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.save, size: 16),
-                label: Text(_isSavingTemplate ? 'Menyimpan...' : 'Simpan Semua Template', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryBlue,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10))),
+                icon: _isSavingTemplate
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2))
+                    : const Icon(Icons.save, size: 16),
+                label: Text(
+                    _isSavingTemplate
+                        ? 'Menyimpan...'
+                        : 'Simpan Semua Template',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 13)),
               ),
             ),
             const SizedBox(width: 10),
@@ -795,9 +1052,15 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
               height: 44,
               child: OutlinedButton.icon(
                 onPressed: () => _showPreviewDialog(activeController.text),
-                style: OutlinedButton.styleFrom(foregroundColor: primaryBlue, side: const BorderSide(color: primaryBlue), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                style: OutlinedButton.styleFrom(
+                    foregroundColor: primaryBlue,
+                    side: const BorderSide(color: primaryBlue),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10))),
                 icon: const Icon(Icons.preview, size: 16),
-                label: const Text('Preview Pesan', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+                label: const Text('Preview Pesan',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
               ),
             ),
           ],
@@ -824,7 +1087,12 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
         return Tooltip(
           message: v[1],
           child: ActionChip(
-            label: Text(v[0], style: const TextStyle(fontSize: 12, color: primaryBlue, fontFamily: 'monospace', fontWeight: FontWeight.w600)),
+            label: Text(v[0],
+                style: const TextStyle(
+                    fontSize: 12,
+                    color: primaryBlue,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w600)),
             backgroundColor: lightBlue,
             side: const BorderSide(color: Color(0xFFBFDBFE)),
             onPressed: () {
@@ -837,15 +1105,31 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
     );
   }
 
-  Widget _buildCard({required String title, required IconData icon, required Widget child}) {
+  Widget _buildCard(
+      {required String title, required IconData icon, required Widget child}) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: borderColor), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 2))]),
+      decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 2))
+          ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [Icon(icon, color: primaryBlue, size: 18), const SizedBox(width: 8), Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: textDark))]),
+          Row(children: [
+            Icon(icon, color: primaryBlue, size: 18),
+            const SizedBox(width: 8),
+            Text(title,
+                style: const TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w700, color: textDark))
+          ]),
           const SizedBox(height: 4),
           const Divider(color: borderColor),
           const SizedBox(height: 12),
@@ -856,7 +1140,9 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
   }
 
   Widget _buildLabel(String text) {
-    return Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textDark));
+    return Text(text,
+        style: const TextStyle(
+            fontSize: 13, fontWeight: FontWeight.w600, color: textDark));
   }
 
   InputDecoration _inputDeco(String hint) {
@@ -866,9 +1152,15 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
       filled: true,
       fillColor: const Color(0xFFFAFBFC),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: borderColor)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: borderColor)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: primaryBlue, width: 1.5)),
+      border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: borderColor)),
+      enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: borderColor)),
+      focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: primaryBlue, width: 1.5)),
     );
   }
 
@@ -876,7 +1168,8 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isSuccess ? const Color(0xFF16A34A) : const Color(0xFF0066B3),
+        backgroundColor:
+            isSuccess ? const Color(0xFF16A34A) : const Color(0xFF0066B3),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         duration: const Duration(seconds: 3),
@@ -897,23 +1190,54 @@ class _WaGatewayScreenState extends State<WaGatewayScreen> with SingleTickerProv
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(children: [Icon(Icons.chat, color: Color(0xFF25D366), size: 24), SizedBox(width: 10), Text('Preview Pesan WA', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: textDark))]),
+              const Row(children: [
+                Icon(Icons.chat, color: Color(0xFF25D366), size: 24),
+                SizedBox(width: 10),
+                Text('Preview Pesan WA',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: textDark))
+              ]),
               const SizedBox(height: 16),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
-                decoration: const BoxDecoration(color: Color(0xFFDCFCE7), borderRadius: BorderRadius.only(topLeft: Radius.circular(4), topRight: Radius.circular(16), bottomLeft: Radius.circular(16), bottomRight: Radius.circular(16))),
+                decoration: const BoxDecoration(
+                    color: Color(0xFFDCFCE7),
+                    borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(4),
+                        topRight: Radius.circular(16),
+                        bottomLeft: Radius.circular(16),
+                        bottomRight: Radius.circular(16))),
                 child: Text(
-                  message.replaceAll('{{nama}}', 'Budi Santoso').replaceAll('{{divisi}}', 'IT').replaceAll('{{tanggal}}', '09-02-2026').replaceAll('{{tanggal_mulai}}', '01-03-2026').replaceAll('{{tanggal_selesai}}', '31-05-2026').replaceAll('{{institusi}}', 'Universitas Indonesia').replaceAll('{{no_telp}}', '08123456789'),
-                  style: const TextStyle(fontSize: 13, color: textDark, height: 1.6),
+                  message
+                      .replaceAll('{{nama}}', 'Budi Santoso')
+                      .replaceAll('{{divisi}}', 'IT')
+                      .replaceAll('{{tanggal}}', '09-02-2026')
+                      .replaceAll('{{tanggal_mulai}}', '01-03-2026')
+                      .replaceAll('{{tanggal_selesai}}', '31-05-2026')
+                      .replaceAll('{{institusi}}', 'Universitas Indonesia')
+                      .replaceAll('{{no_telp}}', '08123456789'),
+                  style: const TextStyle(
+                      fontSize: 13, color: textDark, height: 1.6),
                 ),
               ),
               const SizedBox(height: 8),
-              const Text('* Variabel diganti dengan contoh data', style: TextStyle(fontSize: 11, color: textGrey)),
+              const Text('* Variabel diganti dengan contoh data',
+                  style: TextStyle(fontSize: 11, color: textGrey)),
               const SizedBox(height: 20),
               Align(
                 alignment: Alignment.centerRight,
-                child: ElevatedButton(onPressed: () => Navigator.pop(context), style: ElevatedButton.styleFrom(backgroundColor: primaryBlue, foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))), child: const Text('Tutup')),
+                child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryBlue,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8))),
+                    child: const Text('Tutup')),
               ),
             ],
           ),

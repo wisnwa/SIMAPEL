@@ -10,6 +10,9 @@ external JSNumber _compareFacesJS(JSArray desc1, JSArray desc2);
 @JS('fixIOSCameraPreview')
 external void fixIOSCameraPreviewJS();
 
+@JS('hideCameraPreview')
+external void hideCameraPreviewJS();
+
 Future<List<double>?> getFaceDescriptorJS(String base64Image) async {
   final result = await _getFaceDescriptorJS(base64Image.toJS).toDart;
   if (result == null || result.isUndefinedOrNull) return null;

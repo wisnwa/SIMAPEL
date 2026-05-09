@@ -193,22 +193,29 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                   const Text(
                     'Silakan menunggu konfirmasi dari kami. Status pengajuan dapat dicek pada menu Tracking Pengajuan Magang.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, height: 1.6, color: Colors.black54),
+                    style: TextStyle(
+                        fontSize: 13, height: 1.6, color: Colors.black54),
                   ),
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: waSuccess ? const Color(0xFFDCFCE7) : const Color(0xFFFFF7ED),
+                      color: waSuccess
+                          ? const Color(0xFFDCFCE7)
+                          : const Color(0xFFFFF7ED),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: waSuccess ? const Color(0xFF86EFAC) : const Color(0xFFFCD34D),
+                        color: waSuccess
+                            ? const Color(0xFF86EFAC)
+                            : const Color(0xFFFCD34D),
                       ),
                     ),
                     child: Row(children: [
                       Icon(
                         waSuccess ? Icons.chat : Icons.warning_amber,
-                        color: waSuccess ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                        color: waSuccess
+                            ? const Color(0xFF16A34A)
+                            : const Color(0xFFD97706),
                         size: 16,
                       ),
                       const SizedBox(width: 8),
@@ -219,7 +226,9 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                               : 'Notifikasi WhatsApp gagal dikirim. Pastikan nomor WA valid.',
                           style: TextStyle(
                             fontSize: 11,
-                            color: waSuccess ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                            color: waSuccess
+                                ? const Color(0xFF16A34A)
+                                : const Color(0xFFD97706),
                           ),
                         ),
                       ),
@@ -232,16 +241,20 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                       onPressed: () => Navigator.pop(context),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: primaryBlue,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                       child: const Text('Kembali',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600)),
                     ),
                   ),
                 ])
               : Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.check_circle, color: Colors.green, size: 100),
+                  const Icon(Icons.check_circle,
+                      color: Colors.green, size: 100),
                   const SizedBox(width: 24),
                   Expanded(
                     child: Column(
@@ -250,27 +263,35 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                       children: [
                         const Text(
                           'Pengajuan Magang Berhasil!',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 6),
                         const Text(
                           'Silakan menunggu konfirmasi dari kami. Status pengajuan dapat dicek pada menu Tracking Pengajuan Magang.',
-                          style: TextStyle(fontSize: 13, height: 1.6, color: Colors.black54),
+                          style: TextStyle(
+                              fontSize: 13, height: 1.6, color: Colors.black54),
                         ),
                         const SizedBox(height: 12),
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: waSuccess ? const Color(0xFFDCFCE7) : const Color(0xFFFFF7ED),
+                            color: waSuccess
+                                ? const Color(0xFFDCFCE7)
+                                : const Color(0xFFFFF7ED),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: waSuccess ? const Color(0xFF86EFAC) : const Color(0xFFFCD34D),
+                              color: waSuccess
+                                  ? const Color(0xFF86EFAC)
+                                  : const Color(0xFFFCD34D),
                             ),
                           ),
                           child: Row(children: [
                             Icon(
                               waSuccess ? Icons.chat : Icons.warning_amber,
-                              color: waSuccess ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                              color: waSuccess
+                                  ? const Color(0xFF16A34A)
+                                  : const Color(0xFFD97706),
                               size: 16,
                             ),
                             const SizedBox(width: 8),
@@ -281,7 +302,9 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                                     : 'Notifikasi WhatsApp gagal dikirim. Pastikan nomor WA valid.',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: waSuccess ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                                  color: waSuccess
+                                      ? const Color(0xFF16A34A)
+                                      : const Color(0xFFD97706),
                                 ),
                               ),
                             ),
@@ -295,7 +318,8 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                               onPressed: () => Navigator.pop(context),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: primaryBlue,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                               ),
                               child: const Text('Kembali',
                                   style: TextStyle(color: Colors.white)),
@@ -409,7 +433,8 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                   color: Color(0xFF1E2B3C))),
           const SizedBox(height: 6),
           StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance.collection('divisi').snapshots(),
+              stream:
+                  FirebaseFirestore.instance.collection('divisi').snapshots(),
               builder: (context, snapshot) {
                 if (!snapshot.hasData) return const LinearProgressIndicator();
                 return DropdownButtonFormField<String>(
@@ -457,7 +482,8 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
             color: const Color(0xFFF5F6FA),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-                color: fileName != null ? primaryBlue : const Color(0xFFDDE3EE)),
+                color:
+                    fileName != null ? primaryBlue : const Color(0xFFDDE3EE)),
           ),
           child: Row(children: [
             Icon(icon, size: 20, color: primaryBlue),
@@ -502,8 +528,8 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                 opacity: 0.07,
                 child: Image.asset('assets/gambar/gambar_2.png',
                     width: 340,
-                    errorBuilder: (c, e, s) =>
-                        const Icon(Icons.business, size: 100, color: Colors.grey)),
+                    errorBuilder: (c, e, s) => const Icon(Icons.business,
+                        size: 100, color: Colors.grey)),
               ),
             ),
             SingleChildScrollView(
@@ -519,18 +545,18 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                         _buildField('Nama Lengkap *', _namaController,
                             hint: 'Masukkan nama lengkap Anda',
                             icon: Icons.person_outline),
-                        _buildField('Asal Kampus / Sekolah *', _kampusController,
+                        _buildField(
+                            'Asal Kampus / Sekolah *', _kampusController,
                             hint: 'Universitas / SMA / SMK',
                             icon: Icons.school_outlined),
-
                         const SizedBox(height: 8),
                         _buildSectionTitle('Periode Magang'),
                         const SizedBox(height: 12),
-                        _buildField('Pilih Periode Magang *', _periodeController,
+                        _buildField(
+                            'Pilih Periode Magang *', _periodeController,
                             isDate: true,
                             icon: Icons.date_range_outlined,
                             hint: 'Klik untuk pilih rentang tanggal'),
-
                         const SizedBox(height: 8),
                         _buildSectionTitle('Kontak & Divisi'),
                         const SizedBox(height: 12),
@@ -546,7 +572,8 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                         ] else ...[
                           Row(children: [
                             Expanded(
-                                child: _buildField('No. Telp / WA *', _telpController,
+                                child: _buildField(
+                                    'No. Telp / WA *', _telpController,
                                     hint: '08xx-xxxx-xxxx',
                                     icon: Icons.phone_outlined,
                                     keyboardType: TextInputType.phone)),
@@ -558,31 +585,25 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                                     keyboardType: TextInputType.emailAddress)),
                           ]),
                         ],
-
                         _buildDivisiDropdownField(),
-
-                        _buildField('Nama Dosen / Guru Pembimbing *', _dosenController,
+                        _buildField(
+                            'Nama Dosen / Guru Pembimbing *', _dosenController,
                             hint: 'Nama lengkap pembimbing',
                             icon: Icons.supervisor_account_outlined),
-
                         const SizedBox(height: 8),
                         _buildSectionTitle('Dokumen'),
                         const SizedBox(height: 12),
-
                         _buildField('Link Google Drive (Surat Pengantar) *',
                             _driveLinkController,
                             hint: 'Paste link sharing Google Drive di sini',
                             icon: Icons.link_rounded),
-
                         const SizedBox(height: 12),
-
                         _buildFileUploadField(
                           'Foto Diri *',
                           Icons.photo_camera_outlined,
                           onTap: _ambilFoto,
                           fileName: _namaFileFoto,
                         ),
-
                         const SizedBox(height: 36),
                         SizedBox(
                           width: double.infinity,
@@ -591,7 +612,8 @@ class _FormPengajuanMagangState extends State<FormPengajuanMagang> {
                             onPressed: _isSaving ? null : _simpanKeFirestore,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: primaryBlue,
-                              disabledBackgroundColor: primaryBlue.withOpacity(0.6),
+                              disabledBackgroundColor:
+                                  primaryBlue.withOpacity(0.6),
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10)),
                             ),

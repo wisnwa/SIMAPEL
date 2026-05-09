@@ -7,3 +7,5 @@ double compareFacesJS(List<double> desc1, List<double> desc2) {
 }
 
 void fixIOSCameraPreviewJS() {}
+
+void hideCameraPreviewJS() {}

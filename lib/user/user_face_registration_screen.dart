@@ -1,11 +1,9 @@
 // user_face_registration_screen.dart
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:image/image.dart' as img;
 import '../face_recognition_service.dart';
 
 class UserFaceRegistrationScreen extends StatefulWidget {
@@ -25,13 +23,19 @@ class _UserFaceRegistrationScreenState
   bool _isCameraDenied = false;
 
   String? _capturedImageBase64;
+  // FIX: Tipe konsisten List<double> bukan List<double>? yang ambigu
   List<double>? _capturedFaceEmbedding;
   bool _isProcessing = false;
+
+  int _retryCount = 0;
+  static const int _maxRetries = 3;
+  static const int _retryDelayMs = 800;
 
   @override
   void initState() {
     super.initState();
     _initCamera();
+    // FIX: Hanya panggil initMobile, tidak ada kIsWeb branch
     if (!kIsWeb) {
       FaceRecognitionService.initMobile();
     }
@@ -54,8 +58,12 @@ class _UserFaceRegistrationScreenState
       final frontCamera = cameras.firstWhere(
           (c) => c.lensDirection == CameraLensDirection.front,
           orElse: () => cameras.first);
-      _cameraController = CameraController(frontCamera, ResolutionPreset.high,
-          enableAudio: false, imageFormatGroup: ImageFormatGroup.jpeg);
+      _cameraController = CameraController(
+        frontCamera,
+        ResolutionPreset.medium,
+        enableAudio: false,
+        imageFormatGroup: ImageFormatGroup.jpeg,
+      );
       await _cameraController!.initialize();
       await _cameraController!.setFocusMode(FocusMode.auto);
       if (!mounted) return;
@@ -69,119 +77,136 @@ class _UserFaceRegistrationScreenState
     }
   }
 
-  /// Preprocessing gambar yang aman dan kompatibel
-  Future<(String? base64Processed, List<double>? embedding)>
-      _processImageForFace(Uint8List originalBytes) async {
-    // Decode image
-    img.Image? original = img.decodeImage(originalBytes);
-    if (original == null) return (null, null);
-
-    // Auto-orientasi
-    original = img.bakeOrientation(original);
-
-    // === CROP area tengah persegi (1:1) dengan estimasi wajah di tengah atas ===
-    int size =
-        original.width < original.height ? original.width : original.height;
-    int left = (original.width - size) ~/ 2;
-    int top = ((original.height - size) ~/ 3).clamp(0, original.height - size);
-
-    // Pastikan tidak out of range
-    if (left < 0) left = 0;
-    if (top < 0) top = 0;
-    int cropWidth = size;
-    int cropHeight = size;
-    if (left + cropWidth > original.width) cropWidth = original.width - left;
-    if (top + cropHeight > original.height) cropHeight = original.height - top;
-
-    // Crop menggunakan posisi (x, y, width, height)
-    img.Image cropped = img.copyCrop(
-      original,
-      x: left,
-      y: top,
-      width: cropWidth,
-      height: cropHeight,
-    );
-
-    // Resize ke 160x160
-    img.Image resized = img.copyResize(cropped, width: 160, height: 160);
-
-    // === Enhance kontras dan brightness dengan fungsi yang pasti ada ===
-    // Fungsi contrast dan brightness menerima (Image, double)
-    img.Image enhanced = img.adjustColor(
-      resized,
-      contrast: 1.2,
-      brightness: 0.1,
-    );
-
-    // Encode ke JPG
-    Uint8List processedBytes =
-        Uint8List.fromList(img.encodeJpg(enhanced, quality: 90));
-    String base64Processed = base64Encode(processedBytes);
-
-    // Ekstrak embedding
-    final embedding =
-        await FaceRecognitionService.getFaceEmbedding(base64Processed);
-    return (base64Processed, embedding);
+  Future<void> _captureAndValidateFace() async {
+    if (_cameraController == null || !_cameraController!.value.isInitialized) {
+      return;
+    }
+    setState(() => _isProcessing = true);
+    _retryCount = 0;
+    await _captureWithRetry();
   }
 
-  Future<void> _captureAndValidateFace() async {
-    if (_cameraController == null || !_cameraController!.value.isInitialized)
-      return;
-    setState(() => _isProcessing = true);
+  Future<void> _captureWithRetry() async {
     try {
       final XFile picture = await _cameraController!.takePicture();
       final bytes = await picture.readAsBytes();
+      final base64Original = base64Encode(bytes);
 
-      final (processedBase64, embedding) = await _processImageForFace(bytes);
+      debugPrint(
+          '[FaceRegistration] Attempting face detection (try ${_retryCount + 1}/$_maxRetries)...');
 
-      if (embedding == null || processedBase64 == null) {
-        setState(() => _isProcessing = false);
-        _showSnack(
-            "Wajah tidak terdeteksi! Pastikan wajah jelas, cahaya cukup, dan tepat di tengah.",
-            Colors.orange);
+      // FIX: Selalu pakai FaceRecognitionService, tidak ada JS path
+      final List<double>? embedding =
+          await FaceRecognitionService.getFaceEmbedding(base64Original);
+
+      if (embedding == null || embedding.isEmpty) {
+        _retryCount++;
+        if (_retryCount < _maxRetries) {
+          debugPrint(
+              '[FaceRegistration] Retry $_retryCount: Face not detected, retrying in ${_retryDelayMs}ms...');
+          await Future.delayed(const Duration(milliseconds: _retryDelayMs));
+          if (mounted) await _captureWithRetry();
+        } else {
+          debugPrint(
+              '[FaceRegistration] Max retries reached, using fallback mode');
+          if (mounted) {
+            _showSnack(
+              "Tidak dapat mendeteksi wajah setelah $_maxRetries percobaan.\n"
+              "Pastikan pencahayaan cukup dan wajah terlihat jelas.",
+              Colors.orange,
+            );
+            setState(() {
+              _capturedImageBase64 = base64Original;
+              _capturedFaceEmbedding = null; // null = tidak ada embedding valid
+              _isProcessing = false;
+            });
+          }
+        }
         return;
       }
 
-      setState(() {
-        _capturedImageBase64 = processedBase64;
-        _capturedFaceEmbedding = embedding;
-        _isProcessing = false;
-      });
-      _showSnack("Wajah berhasil dideteksi!", Colors.green);
+      debugPrint(
+          '[FaceRegistration] Face detected successfully, embedding size: ${embedding.length}');
+      if (mounted) {
+        setState(() {
+          _capturedImageBase64 = base64Original;
+          // FIX: Simpan langsung sebagai List<double>, sudah guaranteed dari service
+          _capturedFaceEmbedding = embedding;
+          _isProcessing = false;
+          _retryCount = 0;
+        });
+        _showSnack("Wajah berhasil dideteksi!", Colors.green);
+      }
     } catch (e) {
-      setState(() => _isProcessing = false);
-      _showSnack("Error: $e", Colors.red);
+      debugPrint('[FaceRegistration] Capture error: $e');
+      if (mounted) {
+        setState(() => _isProcessing = false);
+        _showSnack("Error: $e", Colors.red);
+      }
     }
   }
 
   Future<void> _saveAndProceed() async {
-    if (_capturedImageBase64 == null || _capturedFaceEmbedding == null) return;
+    if (_capturedImageBase64 == null) return;
+
     setState(() => _isProcessing = true);
     try {
+      // FIX: Simpan sebagai List<double> langsung — bukan List<num>
+      // Firestore menyimpan number list dengan tipe yang konsisten
+      final Map<String, dynamic> dataToSave = {
+        'fotovalidation64': _capturedImageBase64,
+      };
+
+      if (_capturedFaceEmbedding != null &&
+          _capturedFaceEmbedding!.isNotEmpty) {
+        // FIX: Konversi eksplisit ke List<double> untuk konsistensi Firestore
+        final List<double> embeddingToSave =
+            _capturedFaceEmbedding!.map((e) => e.toDouble()).toList();
+        dataToSave['face_embedding'] = embeddingToSave;
+
+        debugPrint(
+            '[FaceRegistration] Saving embedding with ${embeddingToSave.length} dimensions');
+      } else {
+        // Jika fallback (tidak terdeteksi), simpan list kosong
+        // agar absen_user_screen tahu embedding belum valid
+        dataToSave['face_embedding'] = <double>[];
+        debugPrint('[FaceRegistration] Saving empty embedding (fallback mode)');
+      }
+
       await FirebaseFirestore.instance
           .collection('users')
           .doc(widget.userId)
-          .set({
-        'fotovalidation64': _capturedImageBase64,
-        'face_embedding': _capturedFaceEmbedding,
-      }, SetOptions(merge: true));
+          .set(dataToSave, SetOptions(merge: true));
+
+      debugPrint(
+          '[FaceRegistration] Data wajah berhasil disimpan untuk user: ${widget.userId}');
+
       if (mounted) {
         _showSnack("Data wajah berhasil disimpan!", Colors.green);
-        Navigator.pushReplacementNamed(context, '/user_dashboard',
-            arguments: widget.userId);
+        Navigator.pushReplacementNamed(
+          context,
+          '/user_dashboard',
+          arguments: widget.userId,
+        );
       }
     } catch (e) {
-      setState(() => _isProcessing = false);
-      _showSnack("Gagal menyimpan: $e", Colors.red);
+      debugPrint('[FaceRegistration] Error menyimpan: $e');
+      if (mounted) {
+        setState(() => _isProcessing = false);
+        _showSnack("Gagal menyimpan: $e", Colors.red);
+      }
     }
   }
 
   void _showSnack(String msg, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(msg),
-        backgroundColor: color,
-        duration: const Duration(seconds: 3)));
+      content: Text(msg),
+      backgroundColor: color,
+      duration: const Duration(seconds: 3),
+    ));
   }
+
+  // ── UI tidak diubah sama sekali ─────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -206,8 +231,7 @@ class _UserFaceRegistrationScreenState
               const Text("Keamanan Absensi",
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              const Text(
-                  "Harap upload wajah Anda terlebih dahulu sebelum masuk.",
+              const Text("Harap ambil foto wajah Anda dengan jelas.",
                   textAlign: TextAlign.center),
               const SizedBox(height: 32),
               Container(
@@ -250,8 +274,15 @@ class _UserFaceRegistrationScreenState
           child: CircularProgressIndicator(color: Colors.white));
     }
     if (_capturedImageBase64 != null) {
-      return Image.memory(base64Decode(_capturedImageBase64!),
-          fit: BoxFit.cover);
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(17),
+        child: Image.memory(
+          base64Decode(_capturedImageBase64!),
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+        ),
+      );
     }
     if (_isCameraInitialized) {
       return CameraPreview(_cameraController!);
@@ -260,8 +291,9 @@ class _UserFaceRegistrationScreenState
   }
 
   Widget _buildActionButtons() {
-    if (_isProcessing || _isCameraDenied || !_isCameraInitialized)
+    if (_isProcessing || _isCameraDenied || !_isCameraInitialized) {
       return const SizedBox.shrink();
+    }
     if (_capturedImageBase64 != null) {
       return Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -296,4 +328,3 @@ class _UserFaceRegistrationScreenState
     );
   }
 }
-

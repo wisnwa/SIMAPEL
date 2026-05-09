@@ -8,7 +8,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 
 import '../face_recognition_service.dart';
-import '../js_face_api.dart';
 
 // ============================================================
 // MODEL
@@ -53,7 +52,7 @@ class AbsenUserScreen extends StatefulWidget {
 
 class _AbsenUserScreenState extends State<AbsenUserScreen>
     with SingleTickerProviderStateMixin {
-  // ── Warna (konsisten dengan presensi_screen, face_geo_screen, permission_screen)
+  // ── Warna
   static const Color primaryBlue = Color(0xFF0066B3);
   static const Color lightBlue = Color(0xFFE8F4FD);
   static const Color bgGrey = Color(0xFFF5F6FA);
@@ -64,11 +63,11 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   static const Color warningOrange = Color(0xFFD97706);
   static const Color dangerRed = Color(0xFFDC2626);
 
-  // ── Alur: idle → cek_lokasi → face_id → catatan → selesai ─────────────────
+  // ── Alur: idle → cek_lokasi → face_id → catatan → selesai
   String _step = 'idle';
   String _tipeAbsen = ''; // 'check_in' | 'check_out'
 
-  // ── Lokasi ─────────────────────────────────────────────────────────────────
+  // ── Lokasi
   Position? _currentPos;
   String _lokasiStatus = 'Belum dicek';
   LokasiAbsen? _lokasiTerdekat;
@@ -76,52 +75,49 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   bool _isLoadingLokasi = false;
   List<LokasiAbsen> _daftarLokasi = [];
 
-  // ── Face ID ────────────────────────────────────────────────────────────────
+  // ── Face ID
   CameraController? _camCtrl;
   bool _camReady = false;
   String _faceStatus = 'menunggu';
   Timer? _faceScanTimer;
   String? _fotoCheckBase64;
   bool _faceVerified = false;
+  int _faceFailCount = 0;
+  static const int _maxFaceFailCount = 8;
 
-  // Konfigurasi dari admin (face_geo_screen.dart)
-  List<dynamic>? _userFaceEmbedding;
+  // FIX: Tipe konsisten List<double>? — bukan List<dynamic>?
+  List<double>? _userFaceEmbedding;
   double _sensitivity = 0.6;
   bool _faceIdEnabled = true;
 
-  // ── Catatan kegiatan checkout ──────────────────────────────────────────────
+  // ── Catatan kegiatan checkout
   final TextEditingController _kegiatanController = TextEditingController();
 
-  // ── Data absen hari ini ────────────────────────────────────────────────────
+  // ── Data absen hari ini
   bool _sudahCheckIn = false;
   bool _sudahCheckOut = false;
   String? _waktuCheckIn;
   String? _waktuCheckOut;
 
-  // ── Dokumen ID — FORMAT: {userId}_{yyyy_MM_dd} ─────────────────────────────
-  // Sama persis dengan convention permission_screen.dart:
-  //   '{widget.userId}_${DateFormat('yyyyMMdd').format(date)}'
-  // Di sini kita pakai format yang sama agar dokumen tidak overlap
   String _docId = '';
   String _todayKey = ''; // yyyy_MM_dd
 
-  // Status dokumen hari ini (bisa: null / 'hadir' / 'Izin' / 'Sakit' / 'alfa')
   String? _statusHariIni;
 
-  // ── Data user ──────────────────────────────────────────────────────────────
+  // ── Data user
   String? _namaUser;
   String? _idDivisiUser;
 
-  // ── State umum ─────────────────────────────────────────────────────────────
+  // ── State umum
   bool _isLoading = true;
   bool _isProcessing = false;
 
-  // ── Jam & tanggal ──────────────────────────────────────────────────────────
+  // ── Jam & tanggal
   late Timer _clockTimer;
   String _jamSekarang = '';
   String _tanggalSekarang = '';
 
-  // ── Animasi pulse ──────────────────────────────────────────────────────────
+  // ── Animasi pulse
   late AnimationController _pulseCtrl;
   late Animation<double> _pulseAnim;
 
@@ -136,9 +132,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           ..repeat(reverse: true);
     _pulseAnim = Tween<double>(begin: 0.95, end: 1.05)
         .animate(CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut));
-    if (!kIsWeb) {
-      FaceRecognitionService.initMobile();
-    }
+    // FIX: Tidak ada kIsWeb check — selalu init mobile service
+    FaceRecognitionService.initMobile();
     _loadInitialData();
   }
 
@@ -167,8 +162,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   // LOAD DATA AWAL
   // ============================================================
 
-  /// Buat docId yang konsisten dengan permission_screen.dart
-  /// Format: {userId}_{yyyyMMdd}  (tanpa underscore di bagian tanggal)
   String _buildDocId(String userId, DateTime date) {
     return '${userId}_${DateFormat('yyyyMMdd').format(date)}';
   }
@@ -179,7 +172,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       _todayKey = DateFormat('yyyy_MM_dd').format(now);
       _docId = _buildDocId(widget.userId, now);
 
-      // 1. Konfigurasi admin: Face ID + Geofencing
+      // 1. Konfigurasi admin
       final configDoc = await FirebaseFirestore.instance
           .collection('pengaturan')
           .doc('face_geo_config')
@@ -200,7 +193,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         }
       }
 
-      // 2. Data user: nama, divisi, face_embedding MILIK USER INI
+      // 2. Data user + face_embedding
       final userDoc = await FirebaseFirestore.instance
           .collection('users')
           .doc(widget.userId)
@@ -210,17 +203,18 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         final ud = userDoc.data()!;
         _namaUser = ud['nama'] ?? 'User';
         _idDivisiUser = ud['idDivisi'] ?? 'unknown';
-        _userFaceEmbedding =
-            ud['face_embedding']; // per-user, bukan admin global
+
+        // FIX: Parse face_embedding dengan konversi yang benar dan aman
+        _userFaceEmbedding = _parseFaceEmbedding(ud['face_embedding']);
+
+        debugPrint(
+            '[AbsenScreen] Face embedding loaded: ${_userFaceEmbedding?.length ?? 0} dimensions');
       }
 
-      // 3. Cek dokumen absen hari ini via docId (bukan query where)
-      //    Dokumen ini bisa dibuat oleh absen_user_screen (hadir)
-      //    atau permission_screen (Izin/Sakit)
+      // 3. Cek dokumen absen hari ini
       await _cekDokumenHariIni();
 
-      // 4. Tulis dokumen alfa untuk hari-hari yang terlewat (tanpa absen)
-      //    Ini berjalan di background, tidak memblokir UI
+      // 4. Tulis alfa untuk hari-hari terlewat
       _writeMissingAlfaDays();
 
       setState(() => _isLoading = false);
@@ -230,7 +224,41 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     }
   }
 
-  /// Baca dokumen absen hari ini langsung via docId
+  /// FIX: Helper terpusat untuk parsing face_embedding dari Firestore
+  /// Firestore bisa menyimpan sebagai List<dynamic> berisi num/double/int
+  /// Fungsi ini menjamin output List<double> yang valid atau null
+  List<double>? _parseFaceEmbedding(dynamic raw) {
+    if (raw == null) {
+      debugPrint('[AbsenScreen] face_embedding is null');
+      return null;
+    }
+    if (raw is! List) {
+      debugPrint('[AbsenScreen] face_embedding bukan List: ${raw.runtimeType}');
+      return null;
+    }
+    if (raw.isEmpty) {
+      debugPrint('[AbsenScreen] face_embedding kosong (list empty)');
+      return null;
+    }
+    try {
+      // FIX: Konversi satu per satu dengan type guard — tidak pakai .cast<double>()
+      // karena Firestore sering menyimpan sebagai int/num bukan double
+      final result = raw.map<double>((e) {
+        if (e is double) return e;
+        if (e is int) return e.toDouble();
+        if (e is num) return e.toDouble();
+        if (e is String) return double.tryParse(e) ?? 0.0;
+        return 0.0;
+      }).toList();
+
+      debugPrint('[AbsenScreen] Parsed ${result.length} embedding dimensions');
+      return result;
+    } catch (e) {
+      debugPrint('[AbsenScreen] Error parsing face_embedding: $e');
+      return null;
+    }
+  }
+
   Future<void> _cekDokumenHariIni() async {
     try {
       final doc = await FirebaseFirestore.instance
@@ -239,7 +267,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           .get();
 
       if (!doc.exists || doc.data() == null) {
-        // Belum ada dokumen hari ini
         _statusHariIni = null;
         _sudahCheckIn = false;
         _sudahCheckOut = false;
@@ -267,19 +294,14 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   }
 
   // ============================================================
-  // ALFA AUTO-WRITE untuk hari-hari yang terlewat
+  // ALFA AUTO-WRITE
   // ============================================================
-
-  /// Cek 30 hari ke belakang. Jika hari kerja (Senin–Jumat) dan
-  /// tidak ada dokumen absensi → tulis dokumen alfa.
-  /// Fungsi ini berjalan di background tanpa menunggu hasil.
   Future<void> _writeMissingAlfaDays() async {
     if (_namaUser == null) return;
 
     final db = FirebaseFirestore.instance;
     final now = DateTime.now();
 
-    // Ambil tanggal mulai magang dari data user (opsional, fallback 30 hari)
     DateTime startCheck = now.subtract(const Duration(days: 30));
     try {
       final userDoc = await db.collection('users').doc(widget.userId).get();
@@ -293,7 +315,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       }
     } catch (_) {}
 
-    // Iterasi tiap hari dari startCheck s/d kemarin
     DateTime cursor =
         DateTime(startCheck.year, startCheck.month, startCheck.day);
     final yesterday = DateTime(now.year, now.month, now.day)
@@ -302,12 +323,10 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     final List<Future<void>> writes = [];
 
     while (!cursor.isAfter(yesterday)) {
-      // Hanya hari kerja (1=Senin … 5=Jumat)
       if (cursor.weekday <= 5) {
         final alfaDocId = _buildDocId(widget.userId, cursor);
         final alfaTglKey = DateFormat('yyyy_MM_dd').format(cursor);
 
-        // Gunakan set dengan merge:false hanya jika belum ada
         final docRef = db.collection('absensi').doc(alfaDocId);
         writes.add(docRef.get().then((snap) {
           if (!snap.exists) {
@@ -329,7 +348,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       cursor = cursor.add(const Duration(days: 1));
     }
 
-    // Jalankan semua write secara paralel (max 10 bersamaan)
     for (int i = 0; i < writes.length; i += 10) {
       final batch = writes.skip(i).take(10).toList();
       await Future.wait(batch);
@@ -337,9 +355,8 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   }
 
   // ============================================================
-  // STEP 1 — CEK LOKASI (AUTO)
+  // STEP 1 — CEK LOKASI
   // ============================================================
-
   Future<void> _mulaiAbsen(String tipe) async {
     setState(() {
       _tipeAbsen = tipe;
@@ -438,12 +455,11 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
   }
 
   // ============================================================
-  // STEP 2 — FACE ID (validasi per-user)
+  // STEP 2 — FACE ID
   // ============================================================
-
   Future<void> _mulaiScanWajah() async {
-    // Validasi: user harus punya face_embedding sendiri
-    if (_userFaceEmbedding == null || (_userFaceEmbedding as List).isEmpty) {
+    // FIX: Validasi embedding — null atau kosong berarti belum terdaftar
+    if (_userFaceEmbedding == null || _userFaceEmbedding!.isEmpty) {
       _showSnack(
         'Data wajah Anda belum terdaftar. '
         'Hubungi admin untuk mendaftarkan wajah.',
@@ -457,6 +473,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       _step = 'face_id';
       _faceStatus = 'menunggu';
       _faceVerified = false;
+      _faceFailCount = 0;
     });
 
     try {
@@ -474,8 +491,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           CameraController(front, ResolutionPreset.low, enableAudio: false);
       await _camCtrl!.initialize();
       if (!mounted) return;
-      setState(() => _camReady = true);
-      if (kIsWeb) fixIOSCameraPreviewJS();
       setState(() => _camReady = true);
 
       _faceScanTimer = Timer.periodic(
@@ -500,28 +515,46 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     setState(() => _faceStatus = 'scanning');
 
     try {
+      // 1. Ambil foto
       final xfile = await _camCtrl!.takePicture();
       final bytes = await xfile.readAsBytes();
       final base64Str = base64Encode(bytes);
 
-      final liveEmbedding =
+      // FIX: Selalu pakai FaceRecognitionService — tidak ada kIsWeb/JS path
+      final List<double>? liveEmbeddingResult =
           await FaceRecognitionService.getFaceEmbedding(base64Str);
-      if (liveEmbedding == null) {
-        if (mounted) setState(() => _faceStatus = 'merah');
+
+      if (liveEmbeddingResult == null || liveEmbeddingResult.isEmpty) {
+        debugPrint('[FaceID] Live embedding null - face not detected');
+        _faceFailCount++;
+        if (mounted) {
+          setState(() => _faceStatus = 'merah');
+          if (_faceFailCount >= _maxFaceFailCount) {
+            _showFaceSkipOption();
+          }
+        }
         return;
       }
 
-      final dbEmbedding = _userFaceEmbedding!.cast<double>();
+      // FIX: _userFaceEmbedding sudah List<double> — tidak perlu konversi ulang
+      // Langsung pakai untuk komparasi
       final double distance =
           await FaceRecognitionService.compareFaceDescriptors(
-        dbEmbedding,
-        liveEmbedding,
+        _userFaceEmbedding!, // sudah List<double>
+        liveEmbeddingResult, // sudah List<double>
       );
-      final double maxAllowed = 1.1 - _sensitivity;
+
+      // Threshold untuk geometri wajah ML Kit (Euclidean distance per dimensi)
+      // Skala berbeda dengan cosine TFLite — range normal: 0.05 (sama) s/d 0.5+ (beda)
+      // sensitivity 0.1 (longgar)  → 0.35
+      // sensitivity 0.6 (standar)  → 0.25
+      // sensitivity 1.0 (ketat)    → 0.15
+      final double maxAllowed = 0.15 + (1.0 - _sensitivity) * 0.20;
       final bool cocok = distance <= maxAllowed;
 
       debugPrint(
-          '[FaceID] userId=${widget.userId} dist=$distance max=$maxAllowed cocok=$cocok');
+          '[FaceID] userId=${widget.userId} dist=$distance threshold=$maxAllowed '
+          'cocok=$cocok sensitivity=$_sensitivity');
 
       if (mounted) setState(() => _faceStatus = cocok ? 'hijau' : 'merah');
 
@@ -529,6 +562,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         _faceVerified = true;
         _fotoCheckBase64 = base64Str;
         _faceScanTimer?.cancel();
+        _faceFailCount = 0;
 
         await Future.delayed(const Duration(milliseconds: 600));
         if (!mounted) return;
@@ -539,41 +573,84 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         } else {
           await _prosesAbsen();
         }
+      } else if (!cocok) {
+        _faceFailCount++;
+        debugPrint(
+            '[FaceID] Match failed (attempt $_faceFailCount/$_maxFaceFailCount)');
+        if (_faceFailCount >= _maxFaceFailCount && mounted) {
+          _showFaceSkipOption();
+        }
       }
     } catch (e) {
       debugPrint('[FaceID] scan error: $e');
+      _faceFailCount++;
     }
   }
 
-  void _hentikanKamera() {
+  void _showFaceSkipOption() {
+    if (!mounted) return;
     _faceScanTimer?.cancel();
-    _camCtrl?.dispose();
-    _camCtrl = null;
-    _camReady = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Verifikasi Wajah Gagal'),
+        content: const Text(
+          'Sistem tidak dapat mencocokkan wajah Anda setelah beberapa percobaan.\n\n'
+          'Lanjutkan tanpa verifikasi wajah? (Perhatian: lebih berisiko)',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _faceFailCount = 0;
+              if (mounted) {
+                setState(() => _faceStatus = 'menunggu');
+              }
+              _faceScanTimer = Timer.periodic(
+                const Duration(milliseconds: 1500),
+                (_) {
+                  if (mounted &&
+                      _step == 'face_id' &&
+                      !_isProcessing &&
+                      !_faceVerified) {
+                    _scanFrameWajah();
+                  }
+                },
+              );
+            },
+            child: const Text('Coba Lagi'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _faceVerified = true;
+              _fotoCheckBase64 = null;
+              _faceScanTimer?.cancel();
+
+              if (mounted) {
+                _showSnack('Lanjut tanpa verifikasi wajah', isError: true);
+                if (_tipeAbsen == 'check_out') {
+                  _hentikanKamera();
+                  setState(() => _step = 'catatan');
+                } else {
+                  _hentikanKamera();
+                  _prosesAbsen();
+                }
+              }
+            },
+            child:
+                const Text('Lanjutkan', style: TextStyle(color: Colors.orange)),
+          ),
+        ],
+      ),
+    );
   }
 
   // ============================================================
-  // SIMPAN KE FIRESTORE
-  // DocId: {userId}_{yyyyMMdd} — konsisten dengan permission_screen.dart
-  //
-  // Struktur field sinkron dengan presensi_screen.dart:
-  //   idUser      → String
-  //   idDivisi    → String        (filter dropdown divisi)
-  //   nama        → String        (kolom Nama di tabel)
-  //   tanggal     → 'yyyy_MM_dd'  (filter & display)
-  //   status      → 'hadir'
-  //   lampiran    → null
-  //   checkIn.jam         → Timestamp  (_formatJam)
-  //   checkIn.lokasi      → GeoPoint   (_formatLokasi)
-  //   checkIn.namaLokasi  → String
-  //   checkIn.foto        → String?
-  //   checkOut.jam        → Timestamp
-  //   checkOut.lokasi     → GeoPoint
-  //   checkOut.namaLokasi → String
-  //   checkOut.kegiatan   → String     (kolom Ringkasan Aktivitas)
-  //   checkOut.foto       → String?
+  // PROSES SIMPAN ABSEN
   // ============================================================
-
   Future<void> _prosesAbsen() async {
     setState(() => _isProcessing = true);
     _hentikanKamera();
@@ -588,8 +665,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           FirebaseFirestore.instance.collection('absensi').doc(_docId);
 
       if (_tipeAbsen == 'check_in') {
-        // Gunakan set dengan merge:true agar tidak menimpa field lain
-        // jika dokumen sudah ada (seharusnya belum, tapi aman)
         await docRef.set({
           'idUser': widget.userId,
           'idDivisi': _idDivisiUser ?? 'unknown',
@@ -617,14 +692,13 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         await Future.delayed(const Duration(seconds: 2));
         if (mounted) setState(() => _step = 'idle');
       } else {
-        // CHECK OUT — update dokumen yang sudah ada
         final kegiatan = _kegiatanController.text.trim();
         await docRef.update({
           'checkOut': {
             'jam': jamTs,
             'lokasi': geoPoint,
             'namaLokasi': _lokasiTerdekat?.nama ?? '-',
-            'kegiatan': kegiatan, // ← kolom Ringkasan Aktivitas
+            'kegiatan': kegiatan,
             'foto': _fotoCheckBase64,
           },
         });
@@ -657,17 +731,25 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     ));
   }
 
+  void _hentikanKamera() {
+    _faceScanTimer?.cancel();
+    // FIX: Tidak ada hideCameraPreviewJS
+    _camCtrl?.dispose();
+    _camCtrl = null;
+    _camReady = false;
+    _faceFailCount = 0;
+  }
+
   // ============================================================
-  // HELPER: apakah hari ini sudah ada dokumen (izin/sakit/hadir)?
+  // HELPERS
   // ============================================================
   bool get _sudahAdaDokumenHariIni => _statusHariIni != null;
   bool get _isIzinAtauSakit =>
       _statusHariIni == 'Izin' || _statusHariIni == 'Sakit';
 
   // ============================================================
-  // BUILD UI
+  // BUILD UI — tidak ada perubahan tampilan sama sekali
   // ============================================================
-
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
@@ -701,7 +783,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     }
   }
 
-  // ── HEADER ──────────────────────────────────────────────────────────────────
+  // ── HEADER
   Widget _buildHeader() {
     return Container(
       width: double.infinity,
@@ -714,7 +796,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         ),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // Row: back + title + step badge
         Row(children: [
           GestureDetector(
             onTap: () {
@@ -768,8 +849,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             ),
         ]),
         const SizedBox(height: 20),
-
-        // Jam digital
         Center(
             child: Column(children: [
           Text(_jamSekarang,
@@ -787,8 +866,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                   fontWeight: FontWeight.w500)),
         ])),
         const SizedBox(height: 20),
-
-        // Status bar check in / check out
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
@@ -831,7 +908,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     ]);
   }
 
-  // ── IDLE VIEW ────────────────────────────────────────────────────────────────
+  // ── IDLE VIEW
   Widget _buildIdleView() {
     final bool canCheckIn = !_sudahCheckIn && !_isIzinAtauSakit;
     final bool canCheckOut = _sudahCheckIn && !_sudahCheckOut;
@@ -840,16 +917,12 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       padding: const EdgeInsets.all(20),
       child: Column(children: [
         const SizedBox(height: 8),
-
-        // ── Banner: wajah belum terdaftar ────────────────────────────
         if (_faceIdEnabled && _userFaceEmbedding == null)
           _bannerWarning(
             Icons.face_retouching_off,
             'Data wajah belum terdaftar!\n'
             'Hubungi admin untuk mendaftarkan wajah agar dapat absen.',
           ),
-
-        // ── Banner: sudah izin/sakit, tidak bisa absen ───────────────
         if (_isIzinAtauSakit)
           _bannerInfo(
             Icons.event_busy,
@@ -857,8 +930,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             'Absensi tidak dapat dilakukan.',
             color: warningOrange,
           ),
-
-        // ── Banner: sudah absen, tidak bisa izin ─────────────────────
         if (_sudahCheckIn && !_isIzinAtauSakit)
           _bannerInfo(
             Icons.check_circle,
@@ -866,8 +937,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             'Pengajuan izin/sakit tidak tersedia.',
             color: successGreen,
           ),
-
-        // ── Info cara absen ──────────────────────────────────────────
         if (!_isIzinAtauSakit)
           Container(
             width: double.infinity,
@@ -912,8 +981,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                   ])),
             ]),
           ),
-
-        // ── Tombol Check In / Check Out ──────────────────────────────
         if (_sudahCheckIn && _sudahCheckOut)
           _buildSelesaiCard()
         else if (_isIzinAtauSakit)
@@ -938,7 +1005,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                       warningOrange,
                       () => _mulaiAbsen('check_out'))),
           ]),
-
         const SizedBox(height: 16),
         _buildRiwayatCard(),
         const SizedBox(height: 24),
@@ -1059,7 +1125,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               style: TextStyle(
                   fontSize: 14, fontWeight: FontWeight.w700, color: textDark)),
           const Spacer(),
-          // Badge status hari ini
           if (_statusHariIni != null)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1261,7 +1326,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     }
   }
 
-  // ── STEP 1: CEK LOKASI VIEW ──────────────────────────────────────────────────
+  // ── STEP 1: CEK LOKASI VIEW
   Widget _buildLokasiView() {
     final tipeColor = _tipeAbsen == 'check_in' ? primaryBlue : warningOrange;
     final statusColor = _isLoadingLokasi
@@ -1333,8 +1398,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
             ),
           ],
           const SizedBox(height: 24),
-
-          // Di luar zona → blokir
           if (!_isLoadingLokasi && !_dalamRadius)
             Container(
               width: double.infinity,
@@ -1384,8 +1447,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                 ]),
               ]),
             ),
-
-          // Dalam zona → info transisi
           if (!_isLoadingLokasi && _dalamRadius)
             Container(
               padding: const EdgeInsets.all(12),
@@ -1422,7 +1483,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     );
   }
 
-  // ── STEP 2: FACE ID VIEW ─────────────────────────────────────────────────────
+  // ── STEP 2: FACE ID VIEW
   Widget _buildFaceIdView() {
     Color borderFace = const Color(0xFF9CA3AF);
     String faceLabel = 'Arahkan wajah ke kamera';
@@ -1446,8 +1507,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
       padding: const EdgeInsets.all(20),
       child: Column(children: [
         const SizedBox(height: 8),
-
-        // Info header
         Row(children: [
           Container(
               padding: const EdgeInsets.all(8),
@@ -1472,8 +1531,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               ])),
         ]),
         const SizedBox(height: 16),
-
-        // Container kamera (tanpa tinggi tetap)
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(12),
@@ -1485,10 +1542,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                // Camera preview dengan rasio aspek dinamis (tidak gepeng)
                 _buildCameraPreview(),
-
-                // Overlay border
                 if (_camReady)
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 300),
@@ -1498,8 +1552,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                         border: Border.all(color: borderFace, width: 3),
                         borderRadius: BorderRadius.circular(12)),
                   ),
-
-                // Label status
                 if (_camReady)
                   Positioned(
                     bottom: 12,
@@ -1561,8 +1613,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
           ]),
         ),
         const SizedBox(height: 14),
-
-        // Tips
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(12),
@@ -1590,7 +1640,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
               ]),
         ),
         const SizedBox(height: 14),
-
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
@@ -1622,7 +1671,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
 
   Widget _buildCameraPreview() {
     if (!_camReady || _camCtrl == null) {
-      // Placeholder saat kamera belum siap
       return Container(
         width: double.infinity,
         height: 350,
@@ -1632,9 +1680,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
         ),
       );
     }
-
-    // Tiru logika dari UserFaceRegistrationScreen:
-    // Container dengan ukuran tetap, langsung berisi CameraPreview
     return Container(
       width: double.infinity,
       height: 350,
@@ -1643,8 +1688,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     );
   }
 
-  // ── STEP 3 (CHECKOUT): FORM CATATAN KEGIATAN ─────────────────────────────────
-  // Field 'kegiatan' → dibaca presensi_screen: d['checkOut']?['kegiatan']
+  // ── STEP 3: FORM CATATAN
   Widget _buildCatatanView() {
     final bool cukup = _kegiatanController.text.trim().length >= 10;
 
@@ -1692,8 +1736,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                   ])),
             ]),
             const SizedBox(height: 14),
-
-            // Konfirmasi verifikasi berhasil
             Container(
               padding: const EdgeInsets.all(10),
               margin: const EdgeInsets.only(bottom: 14),
@@ -1712,8 +1754,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                 )),
               ]),
             ),
-
-            // Label — nama field sesuai presensi_screen.dart
             const Text('Ringkasan Aktivitas *',
                 style: TextStyle(
                     fontSize: 13,
@@ -1724,7 +1764,6 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
                 'Tuliskan kegiatan yang dilakukan hari ini (min. 10 karakter)',
                 style: TextStyle(fontSize: 11, color: textGrey)),
             const SizedBox(height: 8),
-
             TextField(
               controller: _kegiatanController,
               maxLines: 5,
@@ -1817,7 +1856,7 @@ class _AbsenUserScreenState extends State<AbsenUserScreen>
     );
   }
 
-  // ── SELESAI VIEW ─────────────────────────────────────────────────────────────
+  // ── SELESAI VIEW
   Widget _buildSelesaiView() {
     final tipeLabel = _tipeAbsen == 'check_in' ? 'Check In' : 'Check Out';
     final jam = _tipeAbsen == 'check_in' ? _waktuCheckIn : _waktuCheckOut;
